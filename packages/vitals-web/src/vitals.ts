@@ -325,7 +325,7 @@ export function createVitals(options: VitalsOptions, deps: VitalsDeps = defaultD
     summary(): ExerciseSummary | null {
       if (calibratingAtMs === null) return null;
       const durationS = Math.floor(((stoppedAtMs ?? performance.now()) - calibratingAtMs) / 1000);
-      return summarize(history, durationS, 'pos');
+      return summarize(history, durationS, history.at(-1)?.method ?? options.method ?? 'pos');
     },
   };
 }
