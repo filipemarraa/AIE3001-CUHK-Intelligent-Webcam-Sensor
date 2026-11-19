@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 const BANNED = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'localStorage', 'sessionStorage', 'indexedDB'];
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', 'engine/**'] },
+  { ignores: ['**/dist/**', '**/.release-build/**', '**/node_modules/**', '**/coverage/**', 'engine/**'] },
   {
     files: ['packages/**/src/**/*.ts', 'apps/**/src/**/*.ts', 'tools/**/src/**/*.ts'],
     extends: [eslint.configs.recommended, ...tseslint.configs.strictTypeChecked],

@@ -29,7 +29,7 @@ done
 
 (cd "$root" && shasum -a 256 -c assets.sha256 >/dev/null)
 
-(cd "$pkg" && npx tsc -p tsconfig.build.json)
+(cd "$pkg" && npm run build)
 mkdir -p "$dist/assets"
 cp -R "$assets/." "$dist/assets/"
 

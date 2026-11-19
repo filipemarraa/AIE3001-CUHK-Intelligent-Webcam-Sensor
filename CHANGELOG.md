@@ -16,7 +16,8 @@ Primeira versão com a interface congelada para uso por um produto.
 
 ### Entrega
 
-- `npm run release --workspace packages/vitals-web` monta `packages/vitals-web/dist/` com o módulo compilado, o sensor worker e `dist/assets/` (`engine.wasm`, `wasm_exec.js`, modelos e runtime do MediaPipe, conferidos contra `assets.sha256`). O consumidor copia a pasta para `public/` e passa o diretório de `assets/` em `assetsBaseUrl`. Nenhum recurso vem de CDN.
+- `dist/index.js` e `dist/worker/sensor.worker.js` são arquivos ESM autocontidos (rolldown, `rolldown.release.mjs`): o MediaPipe vai dentro do worker e nenhum import usa especificador nu, então o navegador carrega os arquivos direto de `public/`, sem bundler nem import map. Um teste (`src/dist.test.ts`) varre todos os `.js` de `dist/` e falha se algum importar por especificador nu. `engine.wasm`, `wasm_exec.js` e os modelos são buscados por URL relativa a `assetsBaseUrl`.
+- `npm run release --workspace packages/vitals-web` monta `packages/vitals-web/dist/` com o módulo empacotado, o sensor worker e `dist/assets/` (`engine.wasm`, `wasm_exec.js`, modelos e runtime do MediaPipe, conferidos contra `assets.sha256`). O consumidor copia a pasta para `public/` e passa o diretório de `assets/` em `assetsBaseUrl`. Nenhum recurso vem de CDN.
 
 ### Licença
 
