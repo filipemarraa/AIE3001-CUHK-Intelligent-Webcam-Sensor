@@ -77,3 +77,19 @@
     </main>
   </div>
 </div>
+<aside
+  class="affiliation"
+  data-testid="affiliation"
+  aria-label="Course affiliation"
+  [class.dim]="vitals.screen() === 'exercise'"
+>
+  <div class="affiliation-item">
+    <img src="/logos/cuhksz.png" alt="" width="50" height="40" />
+    <p><span lang="zh-Hant">香港中文大學（深圳）</span> The Chinese University of Hong Kong, Shenzhen</p>
+  </div>
+  <div class="affiliation-item">
+    <img src="/logos/sai.png" alt="" width="45" height="36" />
+    <p><span lang="zh-Hant">人工智能學院</span> School of Artificial Intelligence</p>
+  </div>
+  <p class="affiliation-course">AIE 3001 · AI and Human-Computer Interaction</p>
+</aside>

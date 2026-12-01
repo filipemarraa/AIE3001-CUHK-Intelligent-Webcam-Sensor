@@ -80,6 +80,25 @@ describe('App', () => {
     expect(document.activeElement).toBe(el.querySelector('#exercise-title'));
   });
 
+  it('names the university and the school, and steps back during the exercise', async () => {
+    const aside = (): HTMLElement | null => el.querySelector('[data-testid="affiliation"]');
+    expect(aside()?.textContent).toContain('The Chinese University of Hong Kong, Shenzhen');
+    expect(aside()?.textContent).toContain('School of Artificial Intelligence');
+    expect(Array.from(aside()?.querySelectorAll('img') ?? []).map((img) => img.getAttribute('src'))).toEqual([
+      '/logos/cuhksz.png',
+      '/logos/sai.png',
+    ]);
+    expect(aside()?.classList.contains('dim')).toBe(false);
+
+    const service = TestBed.inject(VitalsService);
+    await service.consentAndStart(document.createElement('video'));
+    fake.emit('estimate', estimate());
+    await fixture.whenStable();
+
+    expect(service.screen()).toBe('exercise');
+    expect(aside()?.classList.contains('dim')).toBe(true);
+  });
+
   it('shows no simulation banner with the real module', () => {
     expect(el.querySelector('[data-testid="simulated-banner"]')).toBeNull();
   });
