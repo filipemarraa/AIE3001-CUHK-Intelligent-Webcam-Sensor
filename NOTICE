@@ -11,4 +11,5 @@ Human-Computer Interaction) da The Chinese University of Hong Kong, Shenzhen.
 
 Componentes de terceiros distribuídos com o módulo (modelos e runtime do
 MediaPipe, em packages/vitals-web/assets/mediapipe) mantêm suas próprias
-licenças.
+licenças. O wasm_exec.js vem da distribuição do Go e segue a licença BSD do
+Go, copiada no release como assets/wasm_exec.LICENSE.

@@ -9,9 +9,10 @@ pkg="$root/packages/vitals-web"
 assets="$pkg/assets"
 dist="$pkg/dist"
 
+# engine.wasm and wasm_exec.js must come from the same Go toolchain, so the release always rebuilds them together.
+"$root/scripts/build-wasm.sh"
+
 required=(
-  "engine.wasm"
-  "wasm_exec.js"
   "mediapipe/face_landmarker.task"
   "mediapipe/pose_landmarker_lite.task"
   "mediapipe/wasm/vision_wasm_internal.wasm"
@@ -22,7 +23,7 @@ required=(
 
 for f in "${required[@]}"; do
   if [ ! -f "$assets/$f" ]; then
-    echo "missing $f: run build:wasm and scripts/fetch-assets.sh first" >&2
+    echo "missing $f: run scripts/fetch-assets.sh first" >&2
     exit 1
   fi
 done
@@ -32,6 +33,8 @@ done
 (cd "$pkg" && npm run build)
 mkdir -p "$dist/assets"
 cp -R "$assets/." "$dist/assets/"
+cp "$root/LICENSE" "$root/NOTICE" "$dist/"
+cp "$root/third_party/go/LICENSE" "$dist/assets/wasm_exec.LICENSE"
 
 if grep -rEl "https?://(cdn|unpkg|cdnjs|storage\.googleapis)" "$dist" --include='*.js' --exclude-dir=assets >/dev/null 2>&1; then
   echo "release references a CDN" >&2
