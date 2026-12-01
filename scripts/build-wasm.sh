@@ -8,7 +8,7 @@ limit=1572864
 mkdir -p "$assets"
 (cd "$root/engine" && GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o "$assets/engine.wasm" ./cmd/wasm)
 
-goroot="$(go env GOROOT)"
+goroot="$(cd "$root/engine" && go env GOROOT)"
 exec_js="$goroot/lib/wasm/wasm_exec.js"
 [ -f "$exec_js" ] || exec_js="$goroot/misc/wasm/wasm_exec.js"
 install -m 644 "$exec_js" "$assets/wasm_exec.js"
