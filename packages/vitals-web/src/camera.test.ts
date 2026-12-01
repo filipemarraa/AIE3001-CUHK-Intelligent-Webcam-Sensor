@@ -137,6 +137,18 @@ describe('startFrameLoop', () => {
     expect(onDrop).toHaveBeenCalledTimes(2);
   });
 
+  it('does not count a pause of the page (a hidden tab) as dropped frames', () => {
+    const video = new FakeVideo();
+    const onDrop = vi.fn();
+    startFrameLoop(video.asElement(), vi.fn(), () => false, onDrop);
+
+    video.present({ captureTime: 1000, presentedFrames: 10 });
+    video.present({ captureTime: 61_000, presentedFrames: 1810 });
+    video.present({ captureTime: 61_100, presentedFrames: 1813 });
+
+    expect(onDrop).toHaveBeenCalledTimes(2);
+  });
+
   it('drops frames while the worker is busy without copying them', () => {
     const video = new FakeVideo();
     const send = vi.fn();
