@@ -30,7 +30,8 @@ Every area has one owner and one reviewer from the other two members.
 | Camera capture and sensor worker (face and pose landmarks, one worker) | done |
 | Demo app (Angular) with consent, calibration, exercise, summary, transparency panel and exhibition mode | done |
 | End-to-end test with a fake camera, CI job and exhibition checklist | done; oximeter sessions on the exhibition laptop still to run ([checklist](docs/exhibition-checklist.md)) |
-| Validation tool against a reference device | planned |
+| Validation tool against a reference device: lab page with a Bluetooth heart-rate reference (`tools/lab`) and replay with MAE, Bland-Altman and error by SNR band (`go run ./cmd/validate -replay`) | done; recordings with participants still to run ([protocol](docs/validation-protocol.md)) |
+| Showcase poster | done ([PDF](docs/poster/AIE3001-Poster.pdf)) |
 
 ## What it measures, and what it does not
 
@@ -47,12 +48,12 @@ When the signal is not good enough the module reports **no value and a reason** 
 ```
 main thread (vitals-web)                    sensor.worker
 ┌──────────────────────────┐   VideoFrame  ┌──────────────────────────────────────┐
-│ camera.ts                │ ───────────►  │ vision/face.ts    forehead + cheeks  │
-│  getUserMedia + rVFC     │  (transfer,   │ vision/pose.ts    shoulders y, width │
-│  at most 1 frame in      │   closed in   │ vision/quality.ts motion, light,     │
-│  flight, others dropped  │   the worker) │                   mouth, frame rate  │
-│ vitals.ts (createVitals) │               │        │ Sample (numbers only)       │
-│  state machine, events   │  ◄─────────── │ engine/bridge.ts → Go WASM           │
+│ camera.ts                │ ───────────►  │ sensor.worker.ts  face + pose        │
+│  getUserMedia + rVFC     │  (transfer,   │                   landmarkers        │
+│  at most 1 frame in      │   closed in   │ vision/roi, skin  forehead, cheeks   │
+│  flight, others dropped  │   the worker) │ vision/metrics    motion, light,     │
+│ vitals.ts (createVitals) │               │        │          mouth → Sample     │
+│  state machine, events   │  ◄─────────── │ engine/engine.ts → Go WASM           │
 │                          │   Estimate    │   push(sample) / estimate(nowMs)     │
 └──────────────────────────┘    1 per s    └──────────────────────────────────────┘
 ```
@@ -61,7 +62,7 @@ One worker holds both the vision step (MediaPipe) and the Go/WebAssembly engine,
 
 1. **Capture.** `getUserMedia` with `requestVideoFrameCallback`, using the frame capture time so that irregular frame intervals do not distort the spectrum.
 2. **Vision.** In the sensor worker, MediaPipe Face Landmarker selects the forehead and cheeks; MediaPipe Pose Landmarker tracks the shoulders. Each frame becomes one numeric sample: timestamp, mean R, G, B of the skin region and a few quality metrics.
-3. **Heart rate.** Samples are resampled to a uniform 30 Hz grid (a gap of up to 500 ms is bridged by interpolation; a longer one restarts the warm-up). The POS method (Wang et al., 2017) projects the normalised colour signal onto the plane orthogonal to skin tone, which removes changes in light intensity that affect all channels equally. The pulse signal is filtered to 0.7 to 3 Hz (42 to 180 bpm) and the dominant frequency of a 15 s window becomes the estimate, together with its signal-to-noise ratio. A peak sitting on the band edge is rejected instead of reported.
+3. **Heart rate.** Samples are resampled to a uniform 30 Hz grid (a gap of up to 500 ms is bridged by interpolation; a longer one restarts the warm-up). The POS method (Wang et al., 2017) projects the normalised colour signal onto the plane orthogonal to skin tone, which removes changes in light intensity that affect all channels equally. The pulse signal is filtered to 0.7 to 3 Hz (42 to 180 bpm) and the spectrum of a 15 s window gives the candidate, together with its signal-to-noise ratio. A peak sitting on the band edge is rejected instead of reported. The candidate at half the strongest frequency wins when it holds enough of the power, so a slow pulse is not reported as its harmonic, and the reported rate is the SNR-weighted median of the last 5 s, moving at most 10 bpm per second (decision 23). Below 0 dB of SNR there is no heart rate and the reason is `weak_pulse` (decision 20).
 4. **Breathing.** The vertical position of the shoulders, normalised by shoulder width, is filtered to the breathing band; its spectrum gives the rate, and a sinusoid fitted at that rate over the last cycle gives the phase. A rate is reported only when the signal repeats at its own period, so shoulder noise never becomes a breathing rate.
 5. **Confidence.** Face, motion, light, talking, frame timing and SNR combine into a quality score and a confidence level (`high`, `medium`, `low`, `invalid`). Frames with fast head motion are left out of the heart-rate window.
 
@@ -81,7 +82,7 @@ packages/vitals-web/    framework-agnostic TypeScript module: contract, simulate
 apps/demo/              Angular demo app, production server with the exact CSP (serve.mjs), end-to-end tests (e2e/)
 tools/lab/              lab page for A/B recordings against a reference heart rate (not part of the demo)
 scripts/                WebAssembly build, pinned MediaPipe assets, fake camera video for the tests
-docs/                   design decisions, exhibition checklist and AI-use statement
+docs/                   design decisions, exhibition checklist, validation protocol, poster and AI-use statement
 ```
 
 ## Getting started
@@ -153,7 +154,7 @@ One `Estimate` is emitted per second:
 | `quality` | 0 to 1 |
 | `confidence` | `high`, `medium`, `low` or `invalid` |
 | `reason` | why there is no value: `no_face`, `too_much_motion`, `low_light`, `talking`, `warming_up`, `weak_pulse` (the pulse is too weak to tell from noise), or `null` |
-| `method` | `pos` or `chrom` |
+| `method` | `pos`; `chrom` is reserved in the type but not implemented |
 
 Capture options under evaluation, all off by default: `capture.skin` (`'boxes'` or `'anatomical'`: polygons of the lower forehead, glabella and cheeks that follow the head), `capture.minFaceConfidence`, `capture.robustPixels` and `capture.lockExposure`. Each becomes the default only after it wins an A/B against a reference device. `capture.landmarkEvery` is 2 by default: face landmarks on every second frame, the skin colour on every frame from the last landmarks; set it to 1 for landmarks on every frame.
 
