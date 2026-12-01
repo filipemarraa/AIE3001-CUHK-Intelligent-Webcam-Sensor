@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { VitalsError, VitalsState } from 'vitals-web';
-import { VITALS_FACTORY, createDefaultVitals } from './vitals.service';
+import { SIMULATED, VITALS_FACTORY, createDefaultVitals, isSimulated } from './vitals.service';
 
 function states(search: string): { states: VitalsState[]; started: Promise<unknown> } {
   const vitals = createDefaultVitals(search);
@@ -33,6 +33,18 @@ describe('default Vitals factory', () => {
 
   it('uses the real module otherwise (jsdom lacks the camera APIs)', async () => {
     expect(await states('').started).toBe('unsupported_browser');
+  });
+
+  it('marks the session as simulated only with mock=1', () => {
+    expect(isSimulated('?mock=1')).toBe(true);
+    expect(isSimulated('')).toBe(false);
+    expect(isSimulated('?mock=0')).toBe(false);
+  });
+
+  it('the SIMULATED token reads mock=1 from the page address', () => {
+    history.replaceState(null, '', '/?mock=1');
+
+    expect(TestBed.inject(SIMULATED)).toBe(true);
   });
 
   it('the injection token reads mock=1 from the page address', async () => {

@@ -111,6 +111,7 @@ test.describe('simulated module (?mock=1)', () => {
   test('welcome to summary with a fake clock', async ({ page }) => {
     await page.clock.install();
     await page.goto('/?mock=1');
+    await expect(page.getByTestId('simulated-banner')).toContainText('not your own');
     await turnOnCamera(page);
     await expect(page.getByRole('heading', { name: 'Getting ready' })).toBeVisible();
 
@@ -124,8 +125,10 @@ test.describe('simulated module (?mock=1)', () => {
     await page.clock.runFor(120_000);
 
     await expect(page.getByRole('heading', { name: 'Well done' })).toBeVisible();
+    await expect(page.getByText('Heart rate at start:')).toBeHidden();
+    await page.getByRole('button', { name: 'Show my results' }).click();
     await expect(page.getByText('Heart rate at start:')).toBeVisible();
-    await expect(page.getByTestId('camera-indicator')).toHaveText('Camera off');
+    await expect(page.getByTestId('camera-indicator')).toHaveText('Camera off (simulation)');
 
     await page.getByRole('button', { name: 'Start again' }).click();
     await expect(page.getByRole('button', { name: 'Turn on camera' })).toBeVisible();

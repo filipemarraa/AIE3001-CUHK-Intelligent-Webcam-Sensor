@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { FakeVitals } from '../../testing/fake-vitals';
-import { VITALS_FACTORY, VitalsService } from '../../vitals.service';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeVitals, estimate } from '../../testing/fake-vitals';
+import { CALIBRATION_MAX_S, VITALS_FACTORY, VitalsService } from '../../vitals.service';
 import { Welcome } from './welcome';
 
 const NOT_MEDICAL = 'Not a medical device. These are wellness estimates for a breathing exercise, not a diagnosis.';
@@ -14,6 +14,10 @@ describe('Welcome', () => {
     fake = new FakeVitals();
     video = document.createElement('video');
     TestBed.configureTestingModule({ providers: [{ provide: VITALS_FACTORY, useValue: () => fake }] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   async function render(): Promise<HTMLElement> {
@@ -49,6 +53,47 @@ describe('Welcome', () => {
 
     expect(fake.start).toHaveBeenCalledTimes(1);
     expect(fake.start).toHaveBeenCalledWith({ video });
+  });
+
+  it('says what is happening while the camera and the face tracker start', async () => {
+    fake.start.mockImplementationOnce(() => new Promise<void>(() => undefined));
+    const fixture = TestBed.createComponent(Welcome);
+    fixture.componentRef.setInput('video', video);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    buttons(el)[0]?.click();
+    await fixture.whenStable();
+
+    expect(el.querySelector('[role="status"]')?.textContent).toMatch(/starting the camera/i);
+    expect(buttons(el)[0]?.disabled).toBe(true);
+  });
+
+  it('explains why the calibration gave up', async () => {
+    const service = TestBed.inject(VitalsService);
+    vi.useFakeTimers();
+    await service.consentAndStart(video);
+    vi.advanceTimersByTime(CALIBRATION_MAX_S * 1000);
+    vi.useRealTimers();
+
+    const el = await render();
+
+    expect(el.querySelector('[role="status"]')?.textContent).toMatch(/could not get a steady signal/i);
+    expect(el.querySelector('[role="status"]')?.textContent).toMatch(/light/i);
+  });
+
+  it('offers a fresh start, not a reload, when the measurement stopped during a session', async () => {
+    const service = TestBed.inject(VitalsService);
+    await service.consentAndStart(video);
+    fake.emit('estimate', estimate());
+    fake.emit('error', { code: 'vision_failed', message: 'gpu lost' });
+
+    const el = await render();
+    const alert = el.querySelector('[role="alert"]')?.textContent ?? '';
+
+    expect(alert).toMatch(/stopped unexpectedly/i);
+    expect(alert).toMatch(/turn on camera/i);
+    expect(alert).not.toMatch(/reload/i);
   });
 
   it('shows the last error so the visitor knows why the camera stopped', async () => {

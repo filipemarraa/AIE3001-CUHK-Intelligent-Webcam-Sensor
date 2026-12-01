@@ -1,6 +1,6 @@
 <section class="welcome" aria-labelledby="welcome-title">
   <p class="eyebrow">Privacy by design</p>
-  <h1 id="welcome-title">Before we <em>start</em></h1>
+  <h1 id="welcome-title" appFocusOnInit>Before we <em>start</em></h1>
   <p class="lead">A guided breathing exercise. Your camera stays private.</p>
   <p>
     With your permission, this page uses your camera to estimate your <strong>heart rate</strong> and your
@@ -56,6 +56,7 @@
     </li>
   </ul>
   <p class="notice">Not a medical device. These are wellness estimates for a breathing exercise, not a diagnosis.</p>
+  <p class="status" role="status">{{ statusText() }}</p>
   @if (errorText(); as text) {
     <p class="error" role="alert">{{ text }}</p>
   }

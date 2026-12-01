@@ -1,14 +1,26 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import type { Confidence } from 'vitals-web';
+import type { BreathPhase, Confidence } from 'vitals-web';
+import { FocusOnInit } from '../../focus-on-init';
 import { breathingRateText, heartRateText } from '../../format';
 import { instructionText } from '../../reason-text';
-import { TARGET_RPM, VitalsService } from '../../vitals.service';
+import { EXERCISE_S, TARGET_RPM, VitalsService } from '../../vitals.service';
 
 const INHALE_SHARE = 0.4;
 const TICK_MS = 250;
 
 export function guideLabel(elapsedS: number, periodS: number): 'Breathe in' | 'Breathe out' {
   return elapsedS % periodS < periodS * INHALE_SHARE ? 'Breathe in' : 'Breathe out';
+}
+
+const PHASE_TEXT: Record<BreathPhase, string> = {
+  in: 'breathing in',
+  out: 'breathing out',
+  hold: 'holding',
+};
+
+export function timeLeftText(elapsedS: number, totalS: number): string {
+  const left = Math.max(0, Math.ceil(totalS - elapsedS));
+  return `${String(Math.floor(left / 60))}:${String(left % 60).padStart(2, '0')}`;
 }
 
 export function readingStatus(confidence: Confidence | undefined): { text: string; weak: boolean } | null {
@@ -19,17 +31,26 @@ export function readingStatus(confidence: Confidence | undefined): { text: strin
 
 @Component({
   selector: 'app-exercise',
+  imports: [FocusOnInit],
   templateUrl: './exercise.html',
 })
 export class Exercise {
   protected readonly vitals = inject(VitalsService);
   protected readonly periodS = 60 / TARGET_RPM;
-  private readonly elapsedS = signal(0);
+  protected readonly exerciseS = EXERCISE_S;
+  // The service starts the exercise timer when this screen appears, so both count from the same moment.
+  protected readonly elapsedS = signal(0);
+  protected readonly timeLeft = computed(() => timeLeftText(this.elapsedS(), EXERCISE_S));
+
   protected readonly label = computed(() => guideLabel(this.elapsedS(), this.periodS));
   protected readonly estimate = this.vitals.estimate;
   protected readonly invalid = computed(() => this.estimate()?.confidence === 'invalid');
   protected readonly reason = computed(() => instructionText(this.estimate()));
   protected readonly status = computed(() => readingStatus(this.estimate()?.confidence));
+  protected readonly phase = computed(() => {
+    const p = this.estimate()?.breathPhase;
+    return p === null || p === undefined ? null : PHASE_TEXT[p];
+  });
 
   constructor() {
     const startedAt = Date.now();

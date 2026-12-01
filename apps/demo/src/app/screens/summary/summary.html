@@ -1,21 +1,33 @@
 <section class="summary" aria-labelledby="summary-title">
   <p class="eyebrow">Session complete</p>
-  <h1 id="summary-title">Well <em>done</em></h1>
+  <h1 id="summary-title" appFocusOnInit>Well <em>done</em></h1>
   @if (vitals.summary()) {
-    <ul class="results">
-      <li>
-        Heart rate at start: <strong>{{ heartRateStart() }}</strong> bpm
-      </li>
-      <li>
-        Heart rate at end: <strong>{{ heartRateEnd() }}</strong> bpm
-      </li>
-      <li>
-        Average breathing: <strong>{{ breathingMean() }}</strong> breaths/min
-      </li>
-      <li>
-        Signal quality: <strong>{{ quality() }}</strong>
-      </li>
-    </ul>
+    @if (empty()) {
+      <p class="lead">
+        We could not get a steady reading this time. Sitting still with more light on your face usually helps.
+      </p>
+    } @else if (vitals.showNumbers()) {
+      <ul class="results">
+        <li>
+          Heart rate at start: <strong>{{ heartRateStart() }}</strong> bpm
+        </li>
+        <li>
+          Heart rate at end: <strong>{{ heartRateEnd() }}</strong> bpm
+        </li>
+        <li>
+          Average breathing: <strong>{{ breathingMean() }}</strong> breaths/min
+        </li>
+        <li>
+          Signal quality: <strong>{{ quality() }}</strong>
+        </li>
+      </ul>
+      <p class="notice">
+        Only steady readings count here. Changes smaller than about 5 bpm are within the measuring error.
+      </p>
+    } @else {
+      <p class="lead">Your results stay hidden until you ask for them.</p>
+      <button type="button" class="outline" (click)="showResults()">Show my results</button>
+    }
   }
   <p class="notice">Not a medical device. These are wellness estimates, not a diagnosis.</p>
   <button type="button" class="primary" (click)="vitals.startAgain()">Start again</button>

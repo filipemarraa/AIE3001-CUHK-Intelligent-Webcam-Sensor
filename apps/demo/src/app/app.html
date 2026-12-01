@@ -2,10 +2,23 @@
   <span class="device-camera" aria-hidden="true"></span>
   <div class="window">
     <app-shell />
+    @if (vitals.simulated) {
+      <p class="simulated-banner" data-testid="simulated-banner" role="note">
+        <strong>Simulated data.</strong> The camera is not used and these numbers are not your own.
+      </p>
+    }
     <main [class.split]="vitals.screen() !== 'summary'">
       <div class="stage" [hidden]="vitals.screen() === 'summary'">
         <video #video class="self-view" playsinline muted></video>
-        @if (vitals.screen() === 'welcome') {
+        @if (vitals.simulated) {
+          <div class="stage-idle" aria-hidden="true">
+            <p>Simulation: the camera is not used</p>
+          </div>
+        } @else if (vitals.starting()) {
+          <div class="stage-starting" aria-hidden="true">
+            <p>Starting the face tracker…</p>
+          </div>
+        } @else if (vitals.screen() === 'welcome') {
           <div class="stage-idle" aria-hidden="true">
             <svg
               viewBox="0 0 24 24"

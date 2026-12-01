@@ -1,15 +1,20 @@
 <section class="exercise" aria-labelledby="exercise-title">
-  <h1 id="exercise-title">Breathe with the <em>circle</em></h1>
+  <h1 id="exercise-title" appFocusOnInit>Breathe with the <em>circle</em></h1>
   <div class="breath" aria-hidden="true">
     <div class="breath-circle" [style.--breath-period.s]="periodS"></div>
   </div>
-  <p class="guide-label" data-testid="guide-label">{{ label() }}</p>
-  @if (estimate()?.breathPhase; as phase) {
-    <p class="measured-phase" data-testid="measured-phase">You: {{ phase }}</p>
+  <p class="guide-label" data-testid="guide-label" aria-live="polite">{{ label() }}</p>
+  @if (phase(); as p) {
+    <p class="measured-phase" data-testid="measured-phase">You: {{ p }}</p>
   }
   @if (status(); as s) {
     <p class="status-pill" [class.weak]="s.weak" data-testid="status">{{ s.text }}</p>
   }
+  <p class="reason" data-testid="reason" role="status" [hidden]="!invalid()">{{ invalid() ? reason() : '' }}</p>
+  <div class="exercise-time">
+    <progress [attr.max]="exerciseS" [value]="elapsedS()" aria-label="Exercise progress"></progress>
+    <span data-testid="time-left">{{ timeLeft() }} left</span>
+  </div>
   <button
     type="button"
     class="switch"
@@ -21,10 +26,7 @@
     Show numbers
   </button>
   @if (vitals.showNumbers()) {
-    <div class="numbers" aria-live="polite">
-      @if (invalid()) {
-        <p class="reason">{{ reason() }}</p>
-      }
+    <div class="numbers">
       @if (invalid() && estimate()?.rrRpm == null) {
         <div class="metrics faded" aria-hidden="true">
           <p class="metric"><span class="metric-label">Heart rate</span> <span class="metric-value">— —</span></p>
@@ -61,4 +63,5 @@
       }
     </div>
   }
+  <button type="button" class="outline finish" (click)="vitals.finishExercise()">Finish now</button>
 </section>
