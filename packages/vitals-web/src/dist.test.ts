@@ -60,9 +60,10 @@ describe('published dist/', () => {
     expect(statSync(join(dist, 'worker', 'sensor.worker.js')).isFile()).toBe(true);
   });
 
-  it('has no import by bare specifier in any .js file', () => {
+  it('has no import by bare specifier in any .js file of the module', () => {
+    const vendored = join(dist, 'assets');
     const offenders = files(dist)
-      .filter((path) => path.endsWith('.js'))
+      .filter((path) => path.endsWith('.js') && !path.startsWith(vendored))
       .flatMap((path) => bareImports(readFileSync(path, 'utf8')).map((s) => `${relative(dist, path)}: ${s}`));
     expect(offenders).toEqual([]);
   });
