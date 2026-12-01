@@ -140,6 +140,10 @@ describe('Exercise', () => {
     await whenStable();
     expect(el.textContent.replace(/\s+/g, ' ')).toContain(`last reading ${String(HOLD_S)} s ago`);
 
+    fake.emit('estimate', estimate({ ...lost, tMs: 1000 + HOLD_S * 1000 + 400 }));
+    await whenStable();
+    expect(el.textContent).not.toContain('last reading');
+
     fake.emit('estimate', estimate({ ...lost, tMs: AFTER_HOLD_MS }));
     await whenStable();
     expect(el.textContent).not.toContain('last reading');

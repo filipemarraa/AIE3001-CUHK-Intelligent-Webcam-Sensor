@@ -37,8 +37,8 @@ export function heldHeartRate(
 ): { value: string; ageS: number } | null {
   if (last === null || current === null) return null;
   if (current.confidence !== 'invalid' && current.hrBpm !== null) return null;
-  const ageS = Math.round((current.tMs - last.tMs) / 1000);
-  return ageS > HOLD_S ? null : { value: heartRateText(last.bpm), ageS };
+  const ageMs = current.tMs - last.tMs;
+  return ageMs > HOLD_S * 1000 ? null : { value: heartRateText(last.bpm), ageS: Math.round(ageMs / 1000) };
 }
 
 @Component({

@@ -202,6 +202,15 @@ describe('VitalsService', () => {
       expect(service.lastHeartRate()).toEqual({ bpm: 65, tMs: 5000 });
     });
 
+    it('forgets it when the face leaves, so the next visitor never sees it', async () => {
+      await service.consentAndStart(video);
+      fake.emit('estimate', estimate({ tMs: 5000, hrBpm: 65 }));
+      fake.emit('estimate', estimate({ tMs: 6000, hrBpm: null, confidence: 'invalid', reason: 'no_face' }));
+      fake.emit('estimate', estimate({ tMs: 7000, hrBpm: null, confidence: 'invalid', reason: 'warming_up' }));
+
+      expect(service.lastHeartRate()).toBeNull();
+    });
+
     it('forgets it when the session ends', async () => {
       await service.consentAndStart(video);
       fake.emit('estimate', estimate({ hrBpm: 65 }));

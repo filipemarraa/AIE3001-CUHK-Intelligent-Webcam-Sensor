@@ -169,7 +169,8 @@ export class VitalsService {
   private onEstimate(e: Estimate): void {
     if (!this.measuring()) return;
     this.estimateState.set(e);
-    if (e.confidence !== 'invalid' && e.hrBpm !== null) this.lastHeartRateState.set({ bpm: e.hrBpm, tMs: e.tMs });
+    if (e.reason === 'no_face') this.lastHeartRateState.set(null);
+    else if (e.confidence !== 'invalid' && e.hrBpm !== null) this.lastHeartRateState.set({ bpm: e.hrBpm, tMs: e.tMs });
     this.noFaceRun = e.reason === 'no_face' ? this.noFaceRun + 1 : 0;
     if (this.noFaceRun >= NO_FACE_ESTIMATES) {
       this.exit();
