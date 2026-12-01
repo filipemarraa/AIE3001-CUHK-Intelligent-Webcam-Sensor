@@ -811,6 +811,96 @@ button:disabled {
   cursor: default;
 }
 
+/* Affiliation: a row under the device; a column in the empty margin left of it on wide screens */
+
+.affiliation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 2rem;
+  max-width: 72rem;
+  margin: 1.5rem auto 0;
+  padding: 0.85rem 1.25rem;
+  box-sizing: border-box;
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 10px 24px -18px rgb(15 46 36 / 45%);
+  color: var(--muted);
+  font-size: 0.8rem;
+  transition: opacity 0.6s ease;
+}
+
+/* During the exercise the eyes belong to the circle. */
+.affiliation.dim {
+  opacity: 0.3;
+}
+
+.affiliation-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.affiliation-item img {
+  flex: none;
+  width: auto;
+  height: 2.25rem;
+}
+
+.affiliation-item p,
+.affiliation-course {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.affiliation-item p {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.affiliation-item span {
+  display: block;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.affiliation-course {
+  letter-spacing: 0.04em;
+}
+
+@media (min-width: 100rem) {
+  .affiliation {
+    position: fixed;
+    top: 50%;
+    /* Centred in the margin left of the device. */
+    left: calc((100vw - 72rem) / 4);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+    width: min(16rem, calc((100vw - 72rem) / 2 - 3rem));
+    margin: 0;
+    padding: 1.5rem;
+    font-size: 0.85rem;
+    transform: translate(-50%, -50%);
+  }
+
+  .affiliation-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .affiliation-item img {
+    height: 3.5rem;
+  }
+
+  .affiliation-course {
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+}
+
 /* Small screens: one column, thinner bezel */
 
 @media (max-width: 52rem) {
@@ -881,7 +971,8 @@ button:disabled {
 
   .switch-track,
   .switch-thumb,
-  .bar span {
+  .bar span,
+  .affiliation {
     transition: none;
   }
 }
