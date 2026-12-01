@@ -27,7 +27,7 @@
   </button>
   @if (vitals.showNumbers()) {
     <div class="numbers">
-      @if (invalid() && estimate()?.rrRpm == null) {
+      @if (invalid() && estimate()?.rrRpm == null && !held()) {
         <div class="metrics faded" aria-hidden="true">
           <p class="metric"><span class="metric-label">Heart rate</span> <span class="metric-value">— —</span></p>
           <p class="metric"><span class="metric-label">Breathing</span> <span class="metric-value">— —</span></p>
@@ -41,7 +41,11 @@
               </svg>
               Heart rate<span class="visually-hidden">:</span>
             </span>
-            @if (invalid()) {
+            @if (held(); as h) {
+              <span class="metric-value"> {{ h.value }} </span>
+              <span class="metric-unit">bpm</span>
+              <span class="metric-age"> last reading {{ h.ageS }} s ago</span>
+            } @else if (invalid()) {
               <span class="metric-value faded"> — — </span>
             } @else {
               <span class="metric-value"> {{ heartRate() }} </span>
@@ -56,8 +60,12 @@
               </svg>
               Breathing<span class="visually-hidden">:</span>
             </span>
-            <span class="metric-value"> {{ breathingRate() }} </span>
-            <span class="metric-unit">breaths/min</span>
+            @if (invalid() && estimate()?.rrRpm == null) {
+              <span class="metric-value faded"> — — </span>
+            } @else {
+              <span class="metric-value"> {{ breathingRate() }} </span>
+              <span class="metric-unit">breaths/min</span>
+            }
           </p>
         </div>
       }

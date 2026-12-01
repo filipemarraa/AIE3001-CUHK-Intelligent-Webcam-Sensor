@@ -690,6 +690,13 @@ button.switch:hover {
   color: var(--muted);
 }
 
+.metric-age {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 /* Transparency panel */
 
 .transparency {
