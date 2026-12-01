@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeVitals, estimate } from '../../testing/fake-vitals';
-import { TARGET_RPM, VITALS_FACTORY, VitalsService } from '../../vitals.service';
-import { Exercise, guideLabel, readingStatus } from './exercise';
+import { EXERCISE_S, TARGET_RPM, VITALS_FACTORY, VitalsService } from '../../vitals.service';
+import { Exercise, guideLabel, readingStatus, timeLeftText } from './exercise';
 
 describe('Exercise', () => {
   let fake: FakeVitals;
@@ -98,7 +98,11 @@ describe('Exercise', () => {
 
   it('labels the guide and the measured phase', async () => {
     expect(el.querySelector('[data-testid="guide-label"]')?.textContent.trim()).toBe('Breathe in');
-    expect(el.querySelector('[data-testid="measured-phase"]')?.textContent.trim()).toBe('You: in');
+    expect(el.querySelector('[data-testid="measured-phase"]')?.textContent.trim()).toBe('You: breathing in');
+
+    fake.emit('estimate', estimate({ breathPhase: 'hold' }));
+    await whenStable();
+    expect(el.querySelector('[data-testid="measured-phase"]')?.textContent.trim()).toBe('You: holding');
 
     fake.emit('estimate', estimate({ breathPhase: null }));
     await whenStable();
@@ -116,6 +120,49 @@ describe('Exercise', () => {
     fake.emit('estimate', estimate({ confidence: 'invalid', reason: 'too_much_motion' }));
     await whenStable();
     expect(pill()).toBeUndefined();
+  });
+
+  it('tells the visitor what to fix when the reading is invalid, with the numbers hidden', async () => {
+    fake.emit(
+      'estimate',
+      estimate({ hrBpm: null, rrRpm: null, breathPhase: null, confidence: 'invalid', reason: 'too_much_motion' }),
+    );
+    await whenStable();
+
+    expect(service.showNumbers()).toBe(false);
+    expect(el.querySelector('[data-testid="reason"]')?.textContent.trim()).toBe('Hold still');
+    expect(el.querySelector('[data-testid="reason"]')?.getAttribute('role')).toBe('status');
+    expect(el.textContent).not.toMatch(/bpm/);
+  });
+
+  it('does not announce every new number to a screen reader', async () => {
+    service.showNumbers.set(true);
+    await whenStable();
+
+    expect(el.querySelector('.numbers')?.getAttribute('aria-live')).toBeNull();
+  });
+
+  it('shows the time left and lets the visitor finish early', () => {
+    expect(el.querySelector('[data-testid="time-left"]')?.textContent.trim()).toBe(
+      `${timeLeftText(0, EXERCISE_S)} left`,
+    );
+    const progress = el.querySelector('progress');
+    expect(progress?.getAttribute('max')).toBe(String(EXERCISE_S));
+
+    const finish = Array.from(el.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Finish now');
+    finish?.click();
+
+    expect(service.screen()).toBe('summary');
+  });
+
+  describe('timeLeftText', () => {
+    it('counts down in minutes and seconds and never below zero', () => {
+      expect(timeLeftText(0, 120)).toBe('2:00');
+      expect(timeLeftText(0.4, 120)).toBe('2:00');
+      expect(timeLeftText(1, 120)).toBe('1:59');
+      expect(timeLeftText(65, 120)).toBe('0:55');
+      expect(timeLeftText(130, 120)).toBe('0:00');
+    });
   });
 
   describe('readingStatus', () => {

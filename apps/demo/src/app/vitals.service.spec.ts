@@ -60,6 +60,76 @@ describe('VitalsService', () => {
     });
   });
 
+  describe('feedback on the welcome screen', () => {
+    it('is starting from consent until the module has started', async () => {
+      let resolveStart!: () => void;
+      fake.start.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveStart = resolve;
+          }),
+      );
+      expect(service.starting()).toBe(false);
+
+      const pending = service.consentAndStart(video);
+      expect(service.starting()).toBe(true);
+      resolveStart();
+      await pending;
+
+      expect(service.starting()).toBe(false);
+      expect(service.screen()).toBe('calibration');
+    });
+
+    it('says why it came back when the calibration never got a steady signal', async () => {
+      vi.useFakeTimers();
+      await service.consentAndStart(video);
+      fake.emit('estimate', WARMING_UP);
+
+      vi.advanceTimersByTime(CALIBRATION_MAX_S * 1000);
+
+      expect(service.screen()).toBe('welcome');
+      expect(service.notice()).toBe('no_signal');
+    });
+
+    it('clears that notice on the next consent and on Exit', async () => {
+      vi.useFakeTimers();
+      await service.consentAndStart(video);
+      vi.advanceTimersByTime(CALIBRATION_MAX_S * 1000);
+      expect(service.notice()).toBe('no_signal');
+
+      await service.consentAndStart(video);
+      expect(service.notice()).toBeNull();
+
+      vi.advanceTimersByTime(CALIBRATION_MAX_S * 1000);
+      service.exit();
+      expect(service.notice()).toBeNull();
+    });
+
+    it('does not show that notice when the visitor left (no face)', async () => {
+      await service.consentAndStart(video);
+      const noFace = estimate({ hrBpm: null, rrRpm: null, confidence: 'invalid', reason: 'no_face' });
+      for (let i = 0; i < 60; i += 1) fake.emit('estimate', noFace);
+
+      expect(service.screen()).toBe('welcome');
+      expect(service.notice()).toBeNull();
+    });
+
+    it('tells an error during a measuring session from a failure to start', async () => {
+      fake.emit('error', { code: 'vision_failed', message: 'worker did not become ready' });
+      expect(service.errorMidSession()).toBe(false);
+
+      await service.consentAndStart(video);
+      fake.emit('estimate', estimate());
+      fake.emit('error', { code: 'vision_failed', message: 'gpu lost' });
+
+      expect(service.error()?.code).toBe('vision_failed');
+      expect(service.errorMidSession()).toBe(true);
+
+      await service.consentAndStart(video);
+      expect(service.errorMidSession()).toBe(false);
+    });
+  });
+
   it('does not start the camera before consent', () => {
     expect(fake.start).not.toHaveBeenCalled();
     expect(service.cameraOn()).toBe(false);

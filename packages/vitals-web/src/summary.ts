@@ -10,7 +10,8 @@ function average(xs: number[]): number | null {
 }
 
 export function summarize(history: Estimate[], durationS: number, method: Method): ExerciseSummary {
-  const valid = history.filter((e) => e.hrBpm !== null);
+  // A low-confidence reading is shown live but is too uncertain for a start-to-end comparison.
+  const valid = history.filter((e) => e.hrBpm !== null && (e.confidence === 'high' || e.confidence === 'medium'));
   const measured = history.filter((e) => e.reason !== 'warming_up');
   const rrMean = average(history.flatMap((e) => (e.rrRpm === null ? [] : [e.rrRpm])));
   const qualityMean = average(measured.map((e) => e.quality));

@@ -10,6 +10,7 @@ import {
   createWorkerHandler,
   faceOptions,
   frameHeightFor,
+  MAX_CONSECUTIVE_VISION_FAILURES,
   poseOptions,
   withCpuFallback,
   type FaceDetector,
@@ -451,21 +452,41 @@ describe('createSensor', () => {
     expect(error).toHaveBeenCalledTimes(1);
   });
 
-  it('closes the source every frame, also when a detector throws, and reports vision_failed once', () => {
+  it('closes the source every frame, also when a detector throws, and reports vision_failed once after a run of failures', () => {
     const s = setup({
       faces: () => {
         throw new Error('gpu lost');
       },
     });
-    s.frame(0);
-    s.frame(33);
-    expect(s.close).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < MAX_CONSECUTIVE_VISION_FAILURES - 1; i++) s.frame(i * 33);
+    expect(s.posted.some((m) => m.type === 'error')).toBe(false);
+    s.frame(5000);
+    s.frame(5033);
+    expect(s.close).toHaveBeenCalledTimes(MAX_CONSECUTIVE_VISION_FAILURES + 1);
     expect(s.push).not.toHaveBeenCalled();
-    expect(s.posted).toEqual([
+    expect(s.posted.filter((m) => m.type === 'error')).toEqual([
       { type: 'error', code: 'vision_failed', message: 'gpu lost' },
-      { type: 'frameDone' },
-      { type: 'frameDone' },
     ]);
+    expect(s.posted.filter((m) => m.type === 'frameDone')).toHaveLength(MAX_CONSECUTIVE_VISION_FAILURES + 1);
+  });
+
+  it('treats an isolated detector failure as a dropped frame', () => {
+    let failing = false;
+    const s = setup({
+      faces: () => {
+        if (failing) throw new Error('gpu hiccup');
+        return [makeFace()];
+      },
+      landmarkEvery: 1,
+    });
+    for (let round = 0; round < 3; round++) {
+      failing = true;
+      for (let i = 0; i < MAX_CONSECUTIVE_VISION_FAILURES - 1; i++) s.frame(round * 10_000 + i * 33);
+      failing = false;
+      s.frame(round * 10_000 + 5000);
+    }
+    expect(s.posted.some((m) => m.type === 'error')).toBe(false);
+    expect(s.push).toHaveBeenCalledTimes(3);
   });
 
   it('closes the source of a normal frame', () => {
@@ -717,20 +738,18 @@ describe('createWorkerHandler', () => {
     expect(h.posted.at(-1)).toEqual({ type: 'frameDone' });
   });
 
-  it('closes the frame and posts frameDone when drawing throws, reporting vision_failed once', async () => {
+  it('closes the frame and posts frameDone when drawing throws, reporting vision_failed once after a run of failures', async () => {
     const h = handlerSetup({ drawThrows: () => true });
     await h.ready();
-    const c1 = h.frame(0);
-    const c2 = h.frame(33);
-    expect(c1).toHaveBeenCalledTimes(1);
-    expect(c2).toHaveBeenCalledTimes(1);
+    const closes = [];
+    for (let i = 0; i <= MAX_CONSECUTIVE_VISION_FAILURES; i++) closes.push(h.frame(i * 33));
+    for (const close of closes) expect(close).toHaveBeenCalledTimes(1);
     expect(h.pushed).toHaveLength(0);
-    expect(h.posted).toEqual([
+    expect(h.posted.filter((m) => m.type !== 'frameDone')).toEqual([
       { type: 'ready' },
       { type: 'error', code: 'vision_failed', message: 'detached' },
-      { type: 'frameDone' },
-      { type: 'frameDone' },
     ]);
+    expect(h.posted.filter((m) => m.type === 'frameDone')).toHaveLength(MAX_CONSECUTIVE_VISION_FAILURES + 1);
   });
 
   it('times the whole frame handler, drawing included, for frameCostMs', async () => {

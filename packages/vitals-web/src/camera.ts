@@ -12,6 +12,7 @@ const CONSTRAINTS: MediaStreamConstraints = {
 const EXPOSURE_POLL_MS = 250;
 const EXPOSURE_STABLE_MS = 1000;
 const EXPOSURE_TIMEOUT_MS = 6000;
+const MAX_MISSED_FRAMES = 30;
 
 type ExposureCapabilities = { exposureMode?: string[]; whiteBalanceMode?: string[] };
 type ExposureSettings = { exposureTime?: number; colorTemperature?: number };
@@ -148,9 +149,9 @@ export function startFrameLoop(
   const onFrame = (_now: DOMHighResTimeStamp, metadata: VideoFrameCallbackMetadata): void => {
     handle = video.requestVideoFrameCallback(onFrame);
     const presented = (metadata as FrameTiming).presentedFrames;
-    if (presented !== undefined && lastPresented !== null) {
-      for (let missed = presented - lastPresented - 1; missed > 0; missed--) onDrop();
-    }
+    // A gap of more than about a second of frames is the page pausing (a hidden tab), not frames the loop dropped.
+    const missed = presented !== undefined && lastPresented !== null ? presented - lastPresented - 1 : 0;
+    if (missed <= MAX_MISSED_FRAMES) for (let k = missed; k > 0; k--) onDrop();
     if (presented !== undefined) lastPresented = presented;
     const tMs = clock(metadata);
     // At most one frame in flight: a frame is dropped only while the worker still holds the previous one.

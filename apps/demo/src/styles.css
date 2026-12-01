@@ -253,6 +253,31 @@ main.split {
   color: #a9d3c1;
 }
 
+.stage-starting {
+  position: absolute;
+  inset: auto 0 3.25rem;
+  display: flex;
+  justify-content: center;
+}
+
+.stage-starting p {
+  margin: 0;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background: rgb(15 46 36 / 75%);
+  color: #ffffff;
+  font-size: 0.85rem;
+}
+
+.simulated-banner {
+  margin: 0;
+  padding: 0.6rem 1.5rem;
+  background: #fbf1dc;
+  color: #7a5a12;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
 .stage-idle svg {
   width: 3rem;
   height: 3rem;
@@ -417,10 +442,20 @@ main.split {
   font-weight: 600;
 }
 
+.welcome .status {
+  min-height: 1.25rem;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
 /* Calibration */
 
 .calibration .reason,
-.numbers .reason {
+.exercise .reason {
   min-height: 1.75rem;
   font-size: 1.2rem;
   font-weight: 600;
@@ -462,6 +497,48 @@ main.split {
   40% {
     transform: scale(1);
   }
+}
+
+.exercise .reason[hidden] {
+  display: none;
+}
+
+.exercise-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0 auto 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.exercise-time progress {
+  width: 10rem;
+  height: 0.4rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mint);
+  overflow: hidden;
+}
+
+.exercise-time progress::-webkit-progress-bar {
+  background: var(--mint);
+}
+
+.exercise-time progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.exercise-time progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+button.finish {
+  display: block;
+  margin: 1rem auto 0;
 }
 
 .guide-label {
@@ -785,9 +862,20 @@ button:disabled {
   }
 }
 
+@keyframes breathe-fade {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* Without the growing circle the rhythm would only be in the text; a slow fade keeps it visible without motion. */
 @media (prefers-reduced-motion: reduce) {
   .breath-circle {
-    animation: none;
+    animation: breathe-fade var(--breath-period) ease-in-out infinite;
     transform: scale(0.8);
   }
 

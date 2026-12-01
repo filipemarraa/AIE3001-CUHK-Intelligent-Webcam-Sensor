@@ -134,6 +134,16 @@ The band-pass (second-order Butterworth, run forward and backward) passes 0.3 of
 
 The simulation was easy on heart rate (white noise, 68 to 77 bpm), so it gained scenarios at 45, 50, 150 and 175 bpm, harmonics that outgrow the pulse (for the whole session or until 30 s), and a webcam with more sensor noise and a slow drift on each colour channel (AR(1), independent per channel so POS cannot cancel it), with the frames dropped by a busy worker. On five seeds, with the 0 dB floor of decision 20 on both sides, the mean error falls on every scenario that has a pulse: 0.67 to 0.48 bpm at 45 bpm, 53 to 3.7 bpm with a 1.2 harmonic at 55 bpm (coverage 81% to 100%), 1.1 to 0.85 bpm at 45 bpm with a poor signal (coverage 26% to 36%), and 1.0 to 0.6 bpm on the ideal session; a harmonic that fades lets go of the reading within 15 s. At 175 bpm with a poor signal nothing changes: the floor leaves 1% of the readings, all on drift. Without the floor the tracker made that scenario worse (32 to 39 bpm), because the wrong low-frequency peaks have a higher SNR than a 175 bpm pulse, whose second harmonic is outside the band. The one loss beyond 0.5 bpm is the 95th percentile of the scenario with no pulse (8.2 to 13.2 bpm), measured on the 3 to 4% of its seconds that pass the floor, a few noise readings per run.
 
+## 24. The demo says what it is doing, and the numbers stay on request
+
+What a visitor sees must match what the system does. With `?mock=1` a banner on every screen says the numbers are simulated and not the visitor's own, and the camera indicator reads "Camera off (simulation)": the simulated module never opens the camera. While the camera is already live and the face tracker still loads, the stage shows "Starting the face tracker…" instead of "The camera is off". When the calibration gives up after 120 s, the welcome screen says why and suggests more front light; a failure during a session asks for a new start, which works because every session starts a fresh worker, instead of a page reload.
+
+The reason for a missing value (hold still, more light) is shown during the exercise even with the numbers hidden, since it is an instruction, not a reading. The summary follows the exercise: its values appear only with "Show my results". Its start and end heart rate come only from `high` and `medium` readings, a note says that changes under about 5 bpm are within the measuring error (the ±5 bpm pass criterion of the exhibition checklist), and the quality is a word (good, fair, poor, with the engine's 0.75 and 0.6 cut-offs) next to the percentage.
+
+A detector that throws on one frame (a GPU delegate hiccup) loses that frame only; `vision_failed` ends the session after 30 failures in a row, about 1 s at 30 fps. A jump of more than 30 frames in `presentedFrames` is the page pausing (a hidden tab) and is no longer counted as dropped frames, which the checklist reads.
+
+Revisit the 5 bpm note with the error measured against the reference device (validation protocol).
+
 ## Pending
 
 - Decision pending: license for the repository (all authors must agree).

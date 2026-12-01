@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import {
   createMockVitals,
   createVitals,
@@ -11,6 +11,9 @@ import {
 
 export type Screen = 'welcome' | 'calibration' | 'exercise' | 'summary';
 
+// Why the app came back to the welcome screen by itself, when the visitor should know.
+export type Notice = 'no_signal';
+
 export const ASSETS_BASE_URL = '/assets/vitals';
 
 export const EXERCISE_S = 120;
@@ -19,9 +22,13 @@ export const NO_FACE_TIMEOUT_S = 60;
 export const CALIBRATION_MAX_S = 120;
 const NO_FACE_ESTIMATES = 60;
 
+export function isSimulated(search: string): boolean {
+  return new URLSearchParams(search).get('mock') === '1';
+}
+
 // The worker is an entry of this app so that the Angular build bundles it and @mediapipe/tasks-vision with it.
 export function createDefaultVitals(search: string): Vitals {
-  if (new URLSearchParams(search).get('mock') === '1') return createMockVitals({ assetsBaseUrl: ASSETS_BASE_URL });
+  if (isSimulated(search)) return createMockVitals({ assetsBaseUrl: ASSETS_BASE_URL });
   return createVitals(
     { assetsBaseUrl: ASSETS_BASE_URL },
     { createWorker: () => new Worker(new URL('../sensor.worker', import.meta.url), { type: 'module' }) },
@@ -31,6 +38,12 @@ export function createDefaultVitals(search: string): Vitals {
 export const VITALS_FACTORY = new InjectionToken<() => Vitals>('VITALS_FACTORY', {
   providedIn: 'root',
   factory: () => () => createDefaultVitals(location.search),
+});
+
+// With ?mock=1 the numbers are synthetic and the camera is never opened; the interface must say so.
+export const SIMULATED = new InjectionToken<boolean>('SIMULATED', {
+  providedIn: 'root',
+  factory: () => isSimulated(location.search),
 });
 
 @Injectable({ providedIn: 'root' })
@@ -49,6 +62,8 @@ export class VitalsService {
   private readonly summaryState = signal<ExerciseSummary | null>(null);
   private readonly cameraOnState = signal(false);
   private readonly errorState = signal<VitalsError | null>(null);
+  private readonly errorMidSessionState = signal(false);
+  private readonly noticeState = signal<Notice | null>(null);
 
   readonly showNumbers = signal(false);
   readonly screen = this.screenState.asReadonly();
@@ -57,6 +72,12 @@ export class VitalsService {
   readonly summary = this.summaryState.asReadonly();
   readonly cameraOn = this.cameraOnState.asReadonly();
   readonly error = this.errorState.asReadonly();
+  // True when the error ended a measuring session rather than its start (the text and the remedy differ).
+  readonly errorMidSession = this.errorMidSessionState.asReadonly();
+  readonly notice = this.noticeState.asReadonly();
+  readonly simulated = inject(SIMULATED);
+  // Between consent and the module being ready: the camera may already be live while the face tracker loads.
+  readonly starting = computed(() => this.cameraOnState() && this.screenState() === 'welcome');
 
   constructor() {
     const unsubscribe = [
@@ -70,8 +91,10 @@ export class VitalsService {
         if (s === 'stopped') this.cameraOnState.set(false);
       }),
       this.vitals.on('error', (e) => {
+        const midSession = this.measuring();
         this.reset();
         this.errorState.set(e);
+        this.errorMidSessionState.set(midSession);
       }),
     ];
     inject(DestroyRef).onDestroy(() => {
@@ -83,7 +106,7 @@ export class VitalsService {
 
   async consentAndStart(video: HTMLVideoElement): Promise<void> {
     const session = ++this.session;
-    this.errorState.set(null);
+    this.clearMessages();
     this.cameraOnState.set(true);
     try {
       await this.vitals.start({ video });
@@ -97,6 +120,7 @@ export class VitalsService {
     this.screenState.set('calibration');
     this.calibrationTimer = setTimeout(() => {
       this.exit();
+      this.noticeState.set('no_signal');
     }, CALIBRATION_MAX_S * 1000);
   }
 
@@ -115,13 +139,19 @@ export class VitalsService {
 
   startAgain(): void {
     this.reset();
-    this.errorState.set(null);
+    this.clearMessages();
   }
 
   exit(): void {
     this.vitals.stop();
     this.reset();
+    this.clearMessages();
+  }
+
+  private clearMessages(): void {
     this.errorState.set(null);
+    this.errorMidSessionState.set(false);
+    this.noticeState.set(null);
   }
 
   private measuring(): boolean {

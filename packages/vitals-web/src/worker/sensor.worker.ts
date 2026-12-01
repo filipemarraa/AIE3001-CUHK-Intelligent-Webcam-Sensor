@@ -53,6 +53,9 @@ const POSE_EVERY_N_FRAMES = 2;
 const MAX_LANDMARK_AGE_MS = 250;
 // Landmarks cost most of a frame; finding them every second frame lets a busy worker keep the colour at the camera rate.
 const DEFAULT_LANDMARK_EVERY = 2;
+// A detector that throws on one frame (a GPU delegate hiccup) loses that frame only; a run this long (about 1 s at
+// 30 fps) means the vision step is broken and the session reports vision_failed.
+export const MAX_CONSECUTIVE_VISION_FAILURES = 30;
 const FRAME_WIDTH = 640;
 const FRAME_HEIGHT = 480;
 
@@ -118,6 +121,7 @@ export function createSensor(deps: SensorDeps): Sensor {
   const record = deps.record === true;
   const robust = deps.robustPixels === true;
   const reported = { vision: false, wasm: false };
+  let visionFailures = 0;
 
   // Returns the landmarks for this frame and the per-frame motion; between detections both are carried over.
   function locate(img: VisionImage, tMs: number): { faces: Point[][]; motion: number } {
@@ -202,6 +206,11 @@ export function createSensor(deps: SensorDeps): Sensor {
     post({ type: 'error', code: kind === 'vision' ? 'vision_failed' : 'wasm_failed', message: errorMessage(e) });
   }
 
+  function visionFailed(e: unknown): void {
+    visionFailures++;
+    if (visionFailures >= MAX_CONSECUTIVE_VISION_FAILURES) fail('vision', e);
+  }
+
   function done(startMs: number): void {
     costSum += deps.now() - startMs;
     costCount++;
@@ -215,9 +224,10 @@ export function createSensor(deps: SensorDeps): Sensor {
         try {
           x = sample(source, tMs, width, height, pixels);
         } catch (e) {
-          fail('vision', e);
+          visionFailed(e);
           return;
         }
+        visionFailures = 0;
         try {
           if (record) {
             recorded.push(Array.from(x));
@@ -234,7 +244,7 @@ export function createSensor(deps: SensorDeps): Sensor {
       }
     },
     dropFrame(error, startMs) {
-      fail('vision', error);
+      visionFailed(error);
       done(startMs);
     },
     reset() {
@@ -247,6 +257,7 @@ export function createSensor(deps: SensorDeps): Sensor {
       held = null;
       reported.vision = false;
       reported.wasm = false;
+      visionFailures = 0;
     },
   };
 }
