@@ -96,8 +96,8 @@ If a threshold in `engine/quality` looks wrong after these sessions, change it o
 
 - Chrome in full screen, the `serve.mjs` terminal visible only to the team.
 - The demo returns to the welcome screen on its own after 60 s without a face and 60 s after the summary; the camera is off at that point. Check that the "Camera off" indicator is shown whenever nobody is using it.
-- "Exit" stops the camera at any time.
+- "Exit" stops the camera at any time. "Finish now" ends the exercise early and goes to the summary, whose values appear only after "Show my results".
 
 ## Fallback: `?mock=1`
 
-If the camera, the lighting or the performance fails on the day, open `http://127.0.0.1:4300/?mock=1`. The simulated module follows the same screens and rules with synthetic numbers and no camera. Say so to visitors: the numbers on screen are then simulated and are not their own.
+If the camera, the lighting or the performance fails on the day, open `http://127.0.0.1:4300/?mock=1`. The simulated module follows the same screens and rules with synthetic numbers and no camera. Every screen then shows a banner saying the numbers are simulated and not the visitor's own, and the indicator reads "Camera off (simulation)"; say it to visitors as well.
