@@ -4,6 +4,8 @@ import { errorText, noticeText } from '../../reason-text';
 import { VitalsService } from '../../vitals.service';
 import { StoryService } from './story';
 
+const ACTION = 'Start breathing';
+
 @Component({
   selector: 'app-chat',
   imports: [FocusOnInit],
@@ -14,7 +16,9 @@ export class Chat {
   protected readonly vitals = inject(VitalsService);
   protected readonly story = inject(StoryService);
   protected readonly problem = computed(
-    () => errorText(this.vitals.error(), this.vitals.errorMidSession()) ?? (noticeText(this.vitals.notice()) || null),
+    () =>
+      errorText(this.vitals.error(), this.vitals.errorMidSession(), ACTION) ??
+      (noticeText(this.vitals.notice(), ACTION) || null),
   );
 
   protected onEnter(event: Event): void {

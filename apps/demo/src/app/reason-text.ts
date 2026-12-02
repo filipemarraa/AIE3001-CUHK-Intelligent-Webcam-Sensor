@@ -30,17 +30,17 @@ const ERROR_TEXT: Record<VitalsErrorCode, string> = {
 };
 
 // Each session starts a fresh worker, so a failure during a session needs a new start, not a reload.
-const STOPPED_TEXT = 'The measurement stopped unexpectedly. Press “Turn on camera” to try again.';
+const stoppedText = (action: string): string => `The measurement stopped unexpectedly. Press “${action}” to try again.`;
 
-const NO_SIGNAL_TEXT =
-  'We could not get a steady signal. More light in front of your face usually helps; then press “Turn on camera”.';
+const noSignalText = (action: string): string =>
+  `We could not get a steady signal. More light in front of your face usually helps; then press “${action}”.`;
 
-export function errorText(error: VitalsError | null, midSession: boolean): string | null {
+export function errorText(error: VitalsError | null, midSession: boolean, action: string): string | null {
   if (error === null) return null;
   const engineFailure = error.code === 'vision_failed' || error.code === 'wasm_failed';
-  return midSession && engineFailure ? STOPPED_TEXT : ERROR_TEXT[error.code];
+  return midSession && engineFailure ? stoppedText(action) : ERROR_TEXT[error.code];
 }
 
-export function noticeText(notice: Notice | null): string {
-  return notice === 'no_signal' ? NO_SIGNAL_TEXT : '';
+export function noticeText(notice: Notice | null, action: string): string {
+  return notice === 'no_signal' ? noSignalText(action) : '';
 }

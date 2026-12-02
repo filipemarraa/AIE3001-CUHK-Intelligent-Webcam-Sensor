@@ -2,7 +2,7 @@
   <header class="chat-header">
     <span class="chat-mark" aria-hidden="true"></span>
     <div>
-      <h1 id="chat-title">DesabafaAI</h1>
+      <h1 id="chat-title" appFocusOnInit>DesabafaAI</h1>
       <p class="chat-subtitle">AI emotional support</p>
     </div>
     <p class="concept-badge" data-testid="concept-badge">Concept: scripted chat, no AI</p>
@@ -40,7 +40,7 @@
       placeholder="Type how you feel…"
       [value]="story.draft()"
     />
-    <button type="button" class="primary" appFocusOnInit (click)="story.advance()">Next</button>
+    <button type="button" class="primary" (click)="story.advance()">Next</button>
   </div>
   <p class="notice chat-disclaimer">AI support · not a substitute for a professional</p>
 </section>

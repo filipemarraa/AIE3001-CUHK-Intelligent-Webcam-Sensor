@@ -61,8 +61,9 @@ describe('Chat', () => {
     expect(el.querySelector('[role="log"]')).not.toBeNull();
   });
 
-  it('gives the Next button the initial focus', () => {
-    expect(document.activeElement).toBe(button('Next'));
+  it('gives the heading the initial focus and keeps the Next button in the Tab order', () => {
+    expect(document.activeElement).toBe(el.querySelector('#chat-title'));
+    expect(button('Next').hasAttribute('tabindex')).toBe(false);
   });
 
   it('advances with the Next button: typing, then the first line', () => {
@@ -137,6 +138,9 @@ describe('Chat', () => {
     fixture.detectChanges();
     vi.useRealTimers();
 
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('We could not get a steady signal.');
+    const text = el.querySelector('[role="alert"]')?.textContent ?? '';
+    expect(text).toContain('We could not get a steady signal.');
+    expect(text).toContain('Start breathing');
+    expect(text).not.toContain('Turn on camera');
   });
 });
