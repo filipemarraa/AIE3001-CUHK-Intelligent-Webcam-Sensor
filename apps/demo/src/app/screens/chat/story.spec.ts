@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { ExerciseSummary } from 'vitals-web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SCRIPT, type ChatMessage, StoryService, TYPING_MS, resultMessage } from './story';
+import { SCRIPT, type ChatMessage, StoryService, STEP_MS, resultMessage } from './story';
 
 function summary(over: Partial<ExerciseSummary> = {}): ExerciseSummary {
   return { hrStart: null, hrEnd: null, rrMean: null, qualityMean: null, durationS: 60, method: 'pos', ...over };
@@ -13,13 +13,15 @@ const second = SCRIPT[1] as ChatMessage;
 const FULL = summary({ hrStart: 82, hrEnd: 74, rrMean: 6.04, qualityMean: 0.8 });
 
 describe('SCRIPT', () => {
-  it('has the three scripted lines in order', () => {
+  it('has the five scripted lines in order', () => {
     expect(SCRIPT).toEqual([
-      { from: 'ai', text: "Hi! I'm here to listen. How are you feeling today?" },
-      { from: 'user', text: "I can't sleep lately. My mind won't stop racing." },
+      { from: 'ai', text: "Hey, I'm here. How's your week going?" },
+      { from: 'user', text: 'Three exams, two deadlines, and I barely sleep.' },
+      { from: 'ai', text: "That's a lot at once. What hits hardest when you lie down?" },
+      { from: 'user', text: "My mind keeps racing through everything I haven't done." },
       {
         from: 'ai',
-        text: "That sounds exhausting. Anxiety often shows up at night: the body stays on alert, so it's harder to wind down.",
+        text: "Sounds like your body is still in exam mode, even in bed. Let's give it a minute off.",
       },
     ]);
   });
@@ -37,58 +39,70 @@ describe('StoryService', () => {
     vi.useRealTimers();
   });
 
-  it('starts empty', () => {
+  it('starts empty and not started', () => {
+    expect(story.started()).toBe(false);
     expect(story.messages()).toEqual([]);
     expect(story.typing()).toBe(false);
     expect(story.draft()).toBe('');
     expect(story.invited()).toBe(false);
   });
 
-  it('shows typing, then the AI line after TYPING_MS', () => {
-    story.advance();
+  it('exports a 2 s step', () => {
+    expect(STEP_MS).toBe(2000);
+  });
+
+  it('start shows typing, then the first AI line after STEP_MS', () => {
+    story.start();
+    expect(story.started()).toBe(true);
     expect(story.typing()).toBe(true);
     expect(story.messages()).toEqual([]);
-    vi.advanceTimersByTime(TYPING_MS - 1);
+    vi.advanceTimersByTime(STEP_MS - 1);
     expect(story.messages()).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(story.typing()).toBe(false);
     expect(story.messages()).toEqual([first]);
   });
 
-  it('puts the user line in the draft before sending it', () => {
-    story.advance();
-    vi.advanceTimersByTime(TYPING_MS);
-    story.advance();
+  it('shows the user line as draft during the wait, then sends it', () => {
+    story.start();
+    vi.advanceTimersByTime(STEP_MS);
+    expect(story.typing()).toBe(false);
     expect(story.draft()).toBe(second.text);
     expect(story.messages()).toEqual([first]);
-    story.advance();
+    vi.advanceTimersByTime(STEP_MS);
     expect(story.draft()).toBe('');
     expect(story.messages()).toEqual([first, second]);
+    expect(story.typing()).toBe(true);
   });
 
-  it('ignores advance while typing', () => {
-    story.advance();
-    story.advance();
-    story.advance();
-    vi.advanceTimersByTime(TYPING_MS);
-    expect(story.messages()).toEqual([first]);
-    vi.advanceTimersByTime(TYPING_MS * 3);
-    expect(story.messages()).toEqual([first]);
-  });
-
-  it('invites only after the last line', () => {
-    story.advance();
-    vi.advanceTimersByTime(TYPING_MS);
-    story.advance();
-    story.advance();
+  it('invites after the fifth message and stops', () => {
+    story.start();
+    vi.advanceTimersByTime(STEP_MS * 4);
     expect(story.invited()).toBe(false);
-    story.advance();
-    expect(story.invited()).toBe(false);
-    vi.advanceTimersByTime(TYPING_MS);
+    vi.advanceTimersByTime(STEP_MS);
     expect(story.messages()).toEqual(SCRIPT);
+    expect(story.ended()).toBe(true);
     expect(story.invited()).toBe(true);
-    story.advance();
-    vi.advanceTimersByTime(TYPING_MS);
+    vi.advanceTimersByTime(STEP_MS * 3);
+    expect(story.messages()).toEqual(SCRIPT);
+  });
+
+  it('ignores a second start', () => {
+    story.start();
+    vi.advanceTimersByTime(STEP_MS);
+    story.start();
+    vi.advanceTimersByTime(STEP_MS);
+    expect(story.messages()).toEqual([first, second]);
+    vi.advanceTimersByTime(STEP_MS * 10);
+    expect(story.messages()).toEqual(SCRIPT);
+  });
+
+  it('ignores start once the script ended', () => {
+    story.start();
+    vi.advanceTimersByTime(STEP_MS * 5);
+    story.reinvite();
+    story.start();
+    expect(story.typing()).toBe(false);
     expect(story.messages()).toEqual(SCRIPT);
   });
 
@@ -103,35 +117,23 @@ describe('StoryService', () => {
     expect(story.messages()).toEqual([{ from: 'ai', text: resultMessage(FULL) }]);
   });
 
-  it('reset returns to the empty state', () => {
-    story.advance();
-    vi.advanceTimersByTime(TYPING_MS);
-    story.advance();
+  it('reset returns to the empty state and clears the timer', () => {
+    story.start();
+    vi.advanceTimersByTime(STEP_MS);
     story.reset();
+    expect(story.started()).toBe(false);
     expect(story.messages()).toEqual([]);
     expect(story.draft()).toBe('');
     expect(story.typing()).toBe(false);
     expect(story.invited()).toBe(false);
-  });
-  it('ended turns true only after the whole script', () => {
     expect(story.ended()).toBe(false);
-    for (let i = 0; i < 3; i += 1) {
-      story.advance();
-      vi.advanceTimersByTime(TYPING_MS);
-    }
-    expect(story.ended()).toBe(false);
-    story.advance();
-    vi.advanceTimersByTime(TYPING_MS);
-    expect(story.ended()).toBe(true);
-    story.reset();
-    expect(story.ended()).toBe(false);
+    vi.advanceTimersByTime(STEP_MS * 10);
+    expect(story.messages()).toEqual([]);
   });
 
   it('finish closes the invitation', () => {
-    for (let i = 0; i < 4; i += 1) {
-      story.advance();
-      vi.advanceTimersByTime(TYPING_MS);
-    }
+    story.start();
+    vi.advanceTimersByTime(STEP_MS * 5);
     expect(story.invited()).toBe(true);
     story.finish(null);
     expect(story.invited()).toBe(false);

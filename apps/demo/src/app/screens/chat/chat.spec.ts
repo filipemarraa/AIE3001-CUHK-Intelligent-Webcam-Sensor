@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeVitals } from '../../testing/fake-vitals';
 import { CALIBRATION_MAX_S, STORY, VITALS_FACTORY, VitalsService } from '../../vitals.service';
 import { Chat } from './chat';
-import { SCRIPT, StoryService, TYPING_MS } from './story';
+import { SCRIPT, STEP_MS, StoryService } from './story';
 
 describe('Chat', () => {
   let fake: FakeVitals;
@@ -37,19 +37,12 @@ describe('Chat', () => {
     return found;
   }
 
-  async function next(): Promise<void> {
+  async function playScript(): Promise<void> {
     vi.useFakeTimers();
-    button('Next').click();
-    vi.advanceTimersByTime(TYPING_MS);
+    button('Start conversation').click();
+    vi.advanceTimersByTime(STEP_MS * SCRIPT.length);
     vi.useRealTimers();
     await fixture.whenStable();
-  }
-
-  async function playScript(): Promise<void> {
-    await next();
-    await next();
-    await next();
-    await next();
   }
 
   it('shows the header and the concept badge', () => {
@@ -61,37 +54,40 @@ describe('Chat', () => {
     expect(el.querySelector('[role="log"]')).not.toBeNull();
   });
 
-  it('gives the heading the initial focus and keeps the Next button in the Tab order', () => {
-    expect(document.activeElement).toBe(el.querySelector('#chat-title'));
-    expect(button('Next').hasAttribute('tabindex')).toBe(false);
+  it('starts empty with a primary Start button that has the initial focus', () => {
+    expect(el.querySelectorAll('.bubble').length).toBe(0);
+    expect(button('Start conversation').classList.contains('primary')).toBe(true);
+    expect(document.activeElement).toBe(button('Start conversation'));
   });
 
-  it('advances with the Next button: typing, then the first line', () => {
+  it('Start hides the button, moves focus to the log and plays one message every STEP_MS', () => {
     vi.useFakeTimers();
-    button('Next').click();
+    button('Start conversation').click();
     fixture.detectChanges();
+    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Start conversation')).toBe(
+      false,
+    );
+    expect(document.activeElement).toBe(el.querySelector('[role="log"]'));
     expect(el.querySelector('[data-testid="typing"]')).not.toBeNull();
 
-    vi.advanceTimersByTime(TYPING_MS);
+    vi.advanceTimersByTime(STEP_MS);
     fixture.detectChanges();
-    vi.useRealTimers();
-
     expect(el.querySelector('[data-testid="typing"]')).toBeNull();
     expect(el.querySelector('[role="log"]')?.textContent).toContain(SCRIPT[0]?.text);
+    expect((el.querySelector('input') as HTMLInputElement).value).toBe(SCRIPT[1]?.text);
+
+    vi.advanceTimersByTime(STEP_MS);
+    fixture.detectChanges();
+    vi.useRealTimers();
+    expect((el.querySelector('input') as HTMLInputElement).value).toBe('');
+    expect(el.querySelector('[role="log"]')?.textContent).toContain(SCRIPT[1]?.text);
   });
 
-  it('advances with Enter when the focus is not on a button', async () => {
+  it('has no Next button and Enter on the page does nothing', async () => {
+    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Next')).toBe(false);
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await fixture.whenStable();
-
-    expect(story.typing()).toBe(true);
-  });
-
-  it('leaves Enter on a button to the button', async () => {
-    button('Next').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    await fixture.whenStable();
-
-    expect(story.typing()).toBe(false);
+    expect(story.started()).toBe(false);
   });
 
   it('shows the invitation at the end of the script', async () => {
@@ -123,15 +119,14 @@ describe('Chat', () => {
     expect(el.querySelector('[role="log"]')?.textContent).toContain("That's okay. I'm here whenever you want to try.");
   });
 
-  it('hides Next once the script ended and offers a way back to the invitation after "Not now"', async () => {
+  it('offers a way back to the invitation after "Not now", without the Start button', async () => {
     await playScript();
     button('Not now').click();
     await fixture.whenStable();
 
-    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Next')).toBe(false);
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    await fixture.whenStable();
-    expect(story.typing()).toBe(false);
+    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Start conversation')).toBe(
+      false,
+    );
 
     button('Try the breathing pause').click();
     await fixture.whenStable();
@@ -220,8 +215,20 @@ describe('Chat', () => {
       expect(target?.id).toBe(`msg-${String(story.messages().length - 1)}`);
     });
 
-    it('keeps the heading focus when the chat opens with neither the invitation nor the Try button', () => {
-      expect(document.activeElement).toBe(el.querySelector('#chat-title'));
+    it('keeps playing when the chat is rebuilt mid-script', async () => {
+      vi.useFakeTimers();
+      story.start();
+      vi.advanceTimersByTime(STEP_MS);
+      fixture.destroy();
+      fixture = TestBed.createComponent(Chat);
+      el = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+      vi.advanceTimersByTime(STEP_MS * 10);
+      vi.useRealTimers();
+      await fixture.whenStable();
+
+      expect(story.ended()).toBe(true);
+      expect(el.querySelector('[data-testid="invite"]')).not.toBeNull();
     });
   });
 });

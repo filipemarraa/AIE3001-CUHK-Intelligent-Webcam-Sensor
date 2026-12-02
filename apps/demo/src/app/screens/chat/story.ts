@@ -8,15 +8,14 @@ export interface ChatMessage {
 }
 
 export const SCRIPT: readonly ChatMessage[] = [
-  { from: 'ai', text: "Hi! I'm here to listen. How are you feeling today?" },
-  { from: 'user', text: "I can't sleep lately. My mind won't stop racing." },
-  {
-    from: 'ai',
-    text: "That sounds exhausting. Anxiety often shows up at night: the body stays on alert, so it's harder to wind down.",
-  },
+  { from: 'ai', text: "Hey, I'm here. How's your week going?" },
+  { from: 'user', text: 'Three exams, two deadlines, and I barely sleep.' },
+  { from: 'ai', text: "That's a lot at once. What hits hardest when you lie down?" },
+  { from: 'user', text: "My mind keeps racing through everything I haven't done." },
+  { from: 'ai', text: "Sounds like your body is still in exam mode, even in bed. Let's give it a minute off." },
 ];
 
-export const TYPING_MS = 900;
+export const STEP_MS = 2000;
 
 const DECLINE_TEXT = "That's okay. I'm here whenever you want to try.";
 const NO_READING_TEXT = "I couldn't get a steady reading this time, but the pause still counts. How do you feel now?";
@@ -51,6 +50,7 @@ export class StoryService {
   private readonly _typing = signal(false);
   private readonly _draft = signal('');
   private readonly _invited = signal(false);
+  private readonly _started = signal(false);
   private readonly position = signal(0);
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -58,25 +58,13 @@ export class StoryService {
   readonly typing = this._typing.asReadonly();
   readonly draft = this._draft.asReadonly();
   readonly invited = this._invited.asReadonly();
+  readonly started = this._started.asReadonly();
   readonly ended = computed(() => this.position() >= SCRIPT.length);
 
-  advance(): void {
-    if (this._typing() || this._invited() || this.ended()) return;
-    const line = SCRIPT[this.position()];
-    if (!line) return;
-    if (line.from === 'ai') {
-      this._typing.set(true);
-      this.timer = setTimeout(() => {
-        this.timer = null;
-        this._typing.set(false);
-        this.commit(line);
-      }, TYPING_MS);
-    } else if (this._draft() === '') {
-      this._draft.set(line.text);
-    } else {
-      this._draft.set('');
-      this.commit(line);
-    }
+  start(): void {
+    if (this._started() || this.ended()) return;
+    this._started.set(true);
+    this.scheduleNext();
   }
 
   decline(): void {
@@ -97,10 +85,25 @@ export class StoryService {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     this.position.set(0);
+    this._started.set(false);
     this._messages.set([]);
     this._typing.set(false);
     this._draft.set('');
     this._invited.set(false);
+  }
+
+  private scheduleNext(): void {
+    const line = SCRIPT[this.position()];
+    if (!line) return;
+    if (line.from === 'ai') this._typing.set(true);
+    else this._draft.set(line.text);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this._typing.set(false);
+      this._draft.set('');
+      this.commit(line);
+      if (!this.ended()) this.scheduleNext();
+    }, STEP_MS);
   }
 
   private commit(line: ChatMessage): void {

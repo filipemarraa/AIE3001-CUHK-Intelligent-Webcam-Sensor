@@ -129,6 +129,8 @@ Notes on the setup:
 
 For the final presentation, `?story=1` opens a chat screen before the demo. The camera, the measurements and every number are real. The chat is scripted: no AI answers, and the screen says so with the badge "Concept: scripted chat, no AI".
 
+The chat opens empty with a "Start conversation" button. Pressing it (or Enter on the focused button) plays a short exchange with a stressed university student, one message every 2 seconds: the typing indicator shows before the AI lines, and the student's lines appear in the input before they are sent. When the last message lands, the chat invites a breathing pause.
+
 The flow: chat, then "Start breathing", consent, calibration, the breathing exercise and the summary. "Back to chat" returns to the conversation, where the closing message quotes only the values the exercise measured, or says no steady reading was obtained.
 
 To rehearse without a camera, use `?story=1&mock=1`: the simulated module drives the same flow and the banner says the numbers are not yours. Without `?story=1` the demo is unchanged.

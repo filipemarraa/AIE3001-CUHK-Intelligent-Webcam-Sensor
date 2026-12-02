@@ -144,13 +144,10 @@ test.describe('story mode (?story=1&mock=1)', () => {
     await expect(page.getByTestId('concept-badge')).toContainText('scripted chat, no AI');
     await expect(page.getByTestId('simulated-banner')).toBeVisible();
 
-    const next = page.getByRole('button', { name: 'Next' });
+    await page.getByRole('button', { name: 'Start conversation' }).click();
+    await page.clock.runFor(10_000);
     const invite = page.getByTestId('invite');
-    for (let step = 0; step < 6 && !(await invite.isVisible()); step += 1) {
-      await next.click();
-      await page.clock.runFor(1_000);
-    }
-    await expect(invite).toBeVisible();
+    await expect(invite).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Start breathing' }).click();
 
     await turnOnCamera(page);

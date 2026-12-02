@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, ElementRef, computed, inject, viewChild } from '@angular/core';
 import { FocusOnInit } from '../../focus-on-init';
 import { errorText, noticeText } from '../../reason-text';
 import { VitalsService } from '../../vitals.service';
@@ -10,7 +10,6 @@ const ACTION = 'Start breathing';
   selector: 'app-chat',
   imports: [FocusOnInit],
   templateUrl: './chat.html',
-  host: { '(document:keydown.enter)': 'onEnter($event)' },
 })
 export class Chat {
   protected readonly vitals = inject(VitalsService);
@@ -23,8 +22,10 @@ export class Chat {
 
   protected readonly lastMessageId = computed(() => `msg-${String(this.story.messages().length - 1)}`);
 
-  protected onEnter(event: Event): void {
-    if (event.target instanceof HTMLButtonElement) return;
-    this.story.advance();
+  private readonly log = viewChild<ElementRef<HTMLElement>>('log');
+
+  protected start(): void {
+    this.story.start();
+    this.log()?.nativeElement.focus({ preventScroll: true });
   }
 }

@@ -148,7 +148,7 @@ Revisit the 5 bpm note with the error measured against the reference device (val
 
 ## 25. A scripted chat for the final presentation
 
-The final presentation needs the story of a person who cannot sleep, not only the exercise screen. `?story=1` adds a chat screen before the demo. The chat is scripted, with no AI behind it, and says so: a badge reads "Concept: scripted chat, no AI". The camera, the calibration, the exercise and the numbers are the real module (or the simulation with `?mock=1`, which keeps its own banner).
+The final presentation needs the story of a stressed university student who cannot switch off at night, not only the exercise screen. `?story=1` adds a chat screen before the demo. The chat is scripted, with no AI behind it, and says so: a badge reads "Concept: scripted chat, no AI". It opens empty with a "Start conversation" button, so the presenter decides when it begins, and then plays five messages on its own, one every 2 seconds, so nobody has to click through the dialogue while talking; the invite to breathe follows the last one. The timer lives in the story service, so leaving and re-entering the chat does not restart or duplicate the playback. The camera, the calibration, the exercise and the numbers are the real module (or the simulation with `?mock=1`, which keeps its own banner).
 
 The invite to breathe does not claim a measurement before the exercise. The midterm video said "your breathing was faster than usual", which nothing had measured. After the summary, "Back to chat" shows a closing message that cites only measured, finite values (start and end heart rate, mean breathing rate); with none of them it says it could not get a steady reading.
 

@@ -4,7 +4,7 @@
       <img src="desabafaai-logo.png" alt="" width="24" height="24" />
     </span>
     <div class="chat-heading">
-      <h1 id="chat-title" [appFocusOnInit]="!story.ended()">DesabafaAI</h1>
+      <h1 id="chat-title" [appFocusOnInit]="story.started() && !story.ended()">DesabafaAI</h1>
       <p class="chat-subtitle">AI emotional support</p>
     </div>
     <span class="chat-spacer" aria-hidden="true"></span>
@@ -13,7 +13,7 @@
   @if (problem(); as text) {
     <p class="error" role="alert">{{ text }}</p>
   }
-  <div class="chat-log" role="log" aria-live="polite" aria-label="Conversation">
+  <div #log class="chat-log" role="log" tabindex="-1" aria-live="polite" aria-label="Conversation">
     @for (message of story.messages(); track $index) {
       <p
         class="bubble"
@@ -70,8 +70,8 @@
       placeholder="Type how you feel…"
       [value]="story.draft()"
     />
-    @if (!story.ended()) {
-      <button type="button" class="primary" (click)="story.advance()">Next</button>
+    @if (!story.started()) {
+      <button type="button" class="primary" appFocusOnInit (click)="start()">Start conversation</button>
     }
   </div>
   <p class="notice chat-disclaimer">AI support · not a substitute for a professional</p>
