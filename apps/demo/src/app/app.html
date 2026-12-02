@@ -1,5 +1,7 @@
 <div class="device">
-  <span class="device-camera" aria-hidden="true"></span>
+  @if (!vitals.story) {
+    <span class="device-camera" aria-hidden="true"></span>
+  }
   <div class="window">
     <app-shell />
     @if (vitals.simulated) {
@@ -7,7 +9,7 @@
         <strong>Simulated data.</strong> The camera is not used and these numbers are not your own.
       </p>
     }
-    <main [class.split]="!fullWidth()">
+    <main [class.split]="!fullWidth()" [class.chat-view]="vitals.screen() === 'chat'">
       <div class="stage" [hidden]="fullWidth()">
         <video #video class="self-view" playsinline muted></video>
         @if (vitals.simulated) {

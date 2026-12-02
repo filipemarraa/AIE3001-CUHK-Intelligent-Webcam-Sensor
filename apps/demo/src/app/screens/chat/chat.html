@@ -1,10 +1,16 @@
 <section class="chat" aria-labelledby="chat-title">
   <header class="chat-header">
     <span class="chat-mark" aria-hidden="true">
-      <img src="desabafaai-logo.png" alt="" width="24" height="24" />
+      <img src="desabafaai-mark.png" alt="" width="27" height="24" />
     </span>
     <div class="chat-heading">
-      <h1 id="chat-title" [appFocusOnInit]="story.started() && !story.ended()">DesabafaAI</h1>
+      <h1 id="chat-title" [appFocusOnInit]="story.started() && !story.ended()">
+        @if (vitals.story) {
+          Conversation · Anonymous<span class="visually-hidden"> with DesabafaAI</span>
+        } @else {
+          DesabafaAI
+        }
+      </h1>
       <p class="chat-subtitle">AI emotional support</p>
     </div>
     <span class="chat-spacer" aria-hidden="true"></span>
@@ -21,7 +27,13 @@
         [class.ai]="message.from === 'ai'"
         [class.user]="message.from === 'user'"
       >
-        {{ message.text }}
+        @if (vitals.story) {
+          <span class="bubble-from">{{ message.from === 'ai' ? 'DesabafaAI' : 'You' }}</span>
+          <span class="bubble-text">{{ message.text }}</span>
+          <time class="bubble-time" aria-hidden="true">{{ timeOf($index) }}</time>
+        } @else {
+          {{ message.text }}
+        }
       </p>
     }
     @if (story.typing()) {
@@ -72,6 +84,23 @@
     />
     @if (!story.started()) {
       <button type="button" class="primary" appFocusOnInit (click)="start()">Start conversation</button>
+    }
+    @if (vitals.story) {
+      <button type="button" class="send" disabled>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M22 2L11 13" />
+          <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+        </svg>
+        <span>Send</span>
+      </button>
     }
   </div>
   <p class="notice chat-disclaimer">AI support · not a substitute for a professional</p>

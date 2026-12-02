@@ -192,4 +192,29 @@ describe('App in the story mode', () => {
     expect(el.querySelector('main')?.classList.contains('split')).toBe(false);
     expect(el.querySelector('.stage')?.hasAttribute('hidden')).toBe(true);
   });
+
+  describe('story class', () => {
+    function create(story: boolean): HTMLElement {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: VITALS_FACTORY, useValue: () => new FakeVitals() },
+          { provide: STORY, useValue: story },
+        ],
+      });
+      const created = TestBed.createComponent(App);
+      created.detectChanges();
+      return created.nativeElement as HTMLElement;
+    }
+
+    it('is on the root only in story mode, which also drops the device camera dot', () => {
+      const storyEl = create(true);
+      expect(storyEl.classList.contains('story')).toBe(true);
+      expect(storyEl.querySelector('.device-camera')).toBeNull();
+
+      const kioskEl = create(false);
+      expect(kioskEl.classList.contains('story')).toBe(false);
+      expect(kioskEl.querySelector('.device-camera')).not.toBeNull();
+    });
+  });
 });

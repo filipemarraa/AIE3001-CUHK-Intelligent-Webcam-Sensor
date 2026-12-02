@@ -29,6 +29,7 @@ describe('Chat', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   function button(text: string): HTMLButtonElement {
@@ -90,6 +91,39 @@ describe('Chat', () => {
     vi.useRealTimers();
     expect((el.querySelector('input') as HTMLInputElement).value).toBe('');
     expect(el.querySelector('[role="log"]')?.textContent).toContain(SCRIPT[1]?.text);
+  });
+
+  it.each([
+    [false, 'smooth'],
+    [true, 'auto'],
+  ])('scrolls the log to the newest message (reduced motion %s uses %s)', async (reduced, behavior) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+    const scrollTo = vi.fn();
+    const log = el.querySelector<HTMLElement>('[role="log"]');
+    if (log === null) throw new Error('no log');
+    log.scrollTo = scrollTo;
+    Object.defineProperty(log, 'scrollHeight', { value: 480, configurable: true });
+
+    story.start();
+    await fixture.whenStable();
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 480, behavior });
+  });
+
+  it('labels each story bubble with its sender and a time, and offers a disabled Send', async () => {
+    await playScript();
+
+    const bubbles = Array.from(el.querySelectorAll('.bubble:not(.typing)'));
+    expect(bubbles.map((b) => b.querySelector('.bubble-from')?.textContent)).toEqual([
+      'DesabafaAI',
+      'You',
+      'DesabafaAI',
+      'You',
+      'DesabafaAI',
+    ]);
+    expect(bubbles[0]?.querySelector('.bubble-time')?.textContent).toMatch(/^\d{2}:\d{2}$/);
+    expect(button('Send').disabled).toBe(true);
+    expect(el.querySelector('h1')?.textContent).toContain('Conversation · Anonymous');
   });
 
   it('has no Next button and Enter on the page does nothing', async () => {

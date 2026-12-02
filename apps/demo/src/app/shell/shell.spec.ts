@@ -32,6 +32,7 @@ describe('Shell Exit', () => {
     vitals = TestBed.inject(VitalsService);
     story = TestBed.inject(StoryService);
     fixture = TestBed.createComponent(Shell);
+    fixture.detectChanges();
   }
 
   function exit(): void {
@@ -103,6 +104,37 @@ describe('Shell Exit', () => {
 
       expect(vitals.screen()).toBe('welcome');
       expect(story.messages()).toEqual([]);
+    });
+  });
+
+  describe('markup', () => {
+    function text(): string {
+      return (fixture.nativeElement as HTMLElement).textContent;
+    }
+
+    it('story mode shows the brand, the camera indicator and Exit, without window chrome', () => {
+      setup(true);
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.brand img')?.getAttribute('src')).toBe('desabafaai-mark.png');
+      expect(el.querySelector('.brand-name')?.textContent.trim()).toBe('Desabafa AI');
+      expect(el.querySelector('.brand-tag')?.textContent.trim()).toBe('Emotional support network');
+      expect(el.querySelectorAll('.course img').length).toBe(2);
+      expect(el.querySelector('[data-testid="camera-indicator"]')?.getAttribute('aria-live')).toBe('polite');
+      expect(el.querySelector('button.exit')?.textContent.trim()).toBe('Exit');
+      expect(text()).toContain('Runs on this device');
+      expect(el.querySelector('.window-dots')).toBeNull();
+      expect(text()).not.toContain('Camera breathing');
+    });
+
+    it('regular mode keeps the window chrome and has no brand', () => {
+      setup(false);
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.window-dots')).not.toBeNull();
+      expect(text()).toContain('Camera breathing');
+      expect(el.querySelector('.brand')).toBeNull();
+      expect(el.querySelector('button.exit')).not.toBeNull();
     });
   });
 });

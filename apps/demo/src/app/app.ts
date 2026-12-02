@@ -12,6 +12,7 @@ import { VitalsService } from './vitals.service';
   selector: 'app-root',
   imports: [Shell, Chat, Welcome, Calibration, Exercise, Summary, TransparencyPanel],
   templateUrl: './app.html',
+  host: { '[class.story]': 'vitals.story' },
 })
 export class App {
   protected readonly vitals = inject(VitalsService);
