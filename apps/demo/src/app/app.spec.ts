@@ -2,7 +2,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './app';
 import { FakeVitals, estimate } from './testing/fake-vitals';
-import { SIMULATED, VITALS_FACTORY, VitalsService } from './vitals.service';
+import { SIMULATED, STORY, VITALS_FACTORY, VitalsService } from './vitals.service';
 
 describe('App', () => {
   let fake: FakeVitals;
@@ -155,5 +155,40 @@ describe('App with the simulated module (?mock=1)', () => {
     expect(indicator()).toMatch(/camera off/i);
     expect(indicator()).not.toMatch(/camera on/i);
     expect(el.querySelector('.stage')?.textContent).toMatch(/camera is not used/i);
+  });
+
+  it('shows "Face found" on the stage only while a face is tracked', async () => {
+    const service = TestBed.inject(VitalsService);
+    await service.consentAndStart(document.createElement('video'));
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="face-found"]')).toBeNull();
+
+    fake.emit('estimate', estimate());
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="face-found"]')?.textContent.trim()).toBe('Face found');
+
+    fake.emit('estimate', estimate({ reason: 'no_face', hrBpm: null, confidence: 'invalid' }));
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="face-found"]')).toBeNull();
+  });
+});
+
+describe('App in the story mode', () => {
+  it('opens on the chat, full width and without the camera stage', async () => {
+    const fake = new FakeVitals();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: VITALS_FACTORY, useValue: () => fake },
+        { provide: STORY, useValue: true },
+      ],
+    });
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('app-chat')).not.toBeNull();
+    expect(el.querySelector('app-welcome')).toBeNull();
+    expect(el.querySelector('main')?.classList.contains('split')).toBe(false);
+    expect(el.querySelector('.stage')?.hasAttribute('hidden')).toBe(true);
   });
 });

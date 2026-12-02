@@ -1,0 +1,46 @@
+<section class="chat" aria-labelledby="chat-title">
+  <header class="chat-header">
+    <span class="chat-mark" aria-hidden="true"></span>
+    <div>
+      <h1 id="chat-title">DesabafaAI</h1>
+      <p class="chat-subtitle">AI emotional support</p>
+    </div>
+    <p class="concept-badge" data-testid="concept-badge">Concept: scripted chat, no AI</p>
+  </header>
+  @if (problem(); as text) {
+    <p class="error" role="alert">{{ text }}</p>
+  }
+  <div class="chat-log" role="log" aria-live="polite" aria-label="Conversation">
+    @for (message of story.messages(); track $index) {
+      <p class="bubble" [class.ai]="message.from === 'ai'" [class.user]="message.from === 'user'">
+        {{ message.text }}
+      </p>
+    }
+    @if (story.typing()) {
+      <p class="bubble ai typing" data-testid="typing" aria-label="DesabafaAI is typing">
+        <span></span><span></span><span></span>
+      </p>
+    }
+  </div>
+  @if (story.invited()) {
+    <div class="invite" data-testid="invite">
+      <p>A short breathing pause can help your body slow down. Want to try one, guided by your camera?</p>
+      <div class="invite-actions">
+        <button type="button" class="primary" (click)="vitals.openWelcome()">Start breathing</button>
+        <button type="button" class="outline" (click)="story.decline()">Not now</button>
+      </div>
+    </div>
+  }
+  <div class="chat-compose">
+    <input
+      type="text"
+      class="chat-input"
+      readonly
+      aria-label="Message"
+      placeholder="Type how you feel…"
+      [value]="story.draft()"
+    />
+    <button type="button" class="primary" appFocusOnInit (click)="story.advance()">Next</button>
+  </div>
+  <p class="notice chat-disclaimer">AI support · not a substitute for a professional</p>
+</section>
