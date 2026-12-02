@@ -9,7 +9,7 @@ import {
   type VitalsError,
 } from 'vitals-web';
 
-export type Screen = 'welcome' | 'calibration' | 'exercise' | 'summary';
+export type Screen = 'chat' | 'welcome' | 'calibration' | 'exercise' | 'summary';
 
 // Why the app came back to the welcome screen by itself, when the visitor should know.
 export type Notice = 'no_signal';
@@ -24,6 +24,10 @@ const NO_FACE_ESTIMATES = 60;
 
 export function isSimulated(search: string): boolean {
   return new URLSearchParams(search).get('mock') === '1';
+}
+
+export function isStory(search: string): boolean {
+  return new URLSearchParams(search).get('story') === '1';
 }
 
 // The worker is an entry of this app so that the Angular build bundles it and @mediapipe/tasks-vision with it.
@@ -46,9 +50,16 @@ export const SIMULATED = new InjectionToken<boolean>('SIMULATED', {
   factory: () => isSimulated(location.search),
 });
 
+// With ?story=1 the app opens on the chat and the presenter, not a timer, decides when to leave the summary.
+export const STORY = new InjectionToken<boolean>('STORY', {
+  providedIn: 'root',
+  factory: () => isStory(location.search),
+});
+
 @Injectable({ providedIn: 'root' })
 export class VitalsService {
   private readonly vitals = inject(VITALS_FACTORY)();
+  readonly story = inject(STORY);
   // Bumped by exit() and by errors so that a start() still resolving cannot reopen a screen.
   private session = 0;
   private noFaceRun = 0;
@@ -56,7 +67,7 @@ export class VitalsService {
   private summaryTimer: ReturnType<typeof setTimeout> | null = null;
   private calibrationTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private readonly screenState = signal<Screen>('welcome');
+  private readonly screenState = signal<Screen>(this.story ? 'chat' : 'welcome');
   private readonly estimateState = signal<Estimate | null>(null);
   private readonly diagnosticsState = signal<Diagnostics | null>(null);
   private readonly summaryState = signal<ExerciseSummary | null>(null);
@@ -78,6 +89,12 @@ export class VitalsService {
   readonly simulated = inject(SIMULATED);
   // Between consent and the module being ready: the camera may already be live while the face tracker loads.
   readonly starting = computed(() => this.cameraOnState() && this.screenState() === 'welcome');
+
+  readonly faceFound = computed(() => {
+    const e = this.estimateState();
+    const screen = this.screenState();
+    return (screen === 'calibration' || screen === 'exercise') && e !== null && e.reason !== 'no_face';
+  });
 
   constructor() {
     const unsubscribe = [
@@ -132,9 +149,14 @@ export class VitalsService {
     this.cameraOnState.set(false);
     this.summaryState.set(summary);
     this.screenState.set('summary');
+    if (this.story) return;
     this.summaryTimer = setTimeout(() => {
       this.reset();
     }, NO_FACE_TIMEOUT_S * 1000);
+  }
+
+  openWelcome(): void {
+    this.screenState.set('welcome');
   }
 
   startAgain(): void {
@@ -198,7 +220,7 @@ export class VitalsService {
     this.clearTimers();
     this.noFaceRun = 0;
     this.showNumbers.set(false);
-    this.screenState.set('welcome');
+    this.screenState.set(this.story ? 'chat' : 'welcome');
     this.cameraOnState.set(false);
     this.estimateState.set(null);
     this.diagnosticsState.set(null);
