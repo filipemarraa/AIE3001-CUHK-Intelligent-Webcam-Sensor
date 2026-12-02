@@ -142,6 +142,16 @@ describe('Chat', () => {
     ).toBe(false);
   });
 
+  it('after the result only "Try the breathing pause" is offered', async () => {
+    await playScript();
+    story.finish(null);
+    await fixture.whenStable();
+
+    const labels = Array.from(el.querySelectorAll('button')).map((b) => b.textContent.trim());
+    expect(labels).not.toContain('Start breathing');
+    expect(labels).toContain('Try the breathing pause');
+  });
+
   it('shows the camera error above the log, with the welcome text', async () => {
     fake.emit('error', { code: 'camera_denied', message: 'denied' });
     await fixture.whenStable();

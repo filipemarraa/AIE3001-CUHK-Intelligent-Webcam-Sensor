@@ -127,6 +127,16 @@ describe('StoryService', () => {
     expect(story.ended()).toBe(false);
   });
 
+  it('finish closes the invitation', () => {
+    for (let i = 0; i < 4; i += 1) {
+      story.advance();
+      vi.advanceTimersByTime(TYPING_MS);
+    }
+    expect(story.invited()).toBe(true);
+    story.finish(null);
+    expect(story.invited()).toBe(false);
+  });
+
   it('reinvite shows the invitation again', () => {
     story.decline();
     story.reinvite();

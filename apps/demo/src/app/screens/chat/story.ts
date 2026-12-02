@@ -90,6 +90,7 @@ export class StoryService {
 
   finish(summary: ExerciseSummary | null): void {
     this.append({ from: 'ai', text: resultMessage(summary) });
+    this._invited.set(false);
   }
 
   reset(): void {
