@@ -172,4 +172,56 @@ describe('Chat', () => {
     expect(text).toContain('Start breathing');
     expect(text).not.toContain('Turn on camera');
   });
+
+  describe('focus', () => {
+    it('lands on "Start breathing" when the last line brings the invitation, described by the invitation text', async () => {
+      await playScript();
+
+      expect(document.activeElement).toBe(button('Start breathing'));
+      const describedBy = button('Start breathing').getAttribute('aria-describedby');
+      expect(describedBy).toBe('chat-invite-text');
+      expect(el.querySelector(`#${describedBy ?? ''}`)?.textContent).toContain('A short breathing pause');
+    });
+
+    it('lands on "Try the breathing pause" after "Not now", described by the decline message', async () => {
+      await playScript();
+
+      button('Not now').click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(button('Try the breathing pause'));
+      const target = el.querySelector(`#${button('Try the breathing pause').getAttribute('aria-describedby') ?? ''}`);
+      expect(target?.textContent).toContain("That's okay.");
+    });
+
+    it('lands on "Start breathing" after "Try the breathing pause"', async () => {
+      await playScript();
+      button('Not now').click();
+      await fixture.whenStable();
+
+      button('Try the breathing pause').click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(button('Start breathing'));
+    });
+
+    it('lands on "Try the breathing pause" when the chat reopens after a result, described by the result', async () => {
+      await playScript();
+      fixture.destroy();
+      story.finish(null);
+
+      fixture = TestBed.createComponent(Chat);
+      el = fixture.nativeElement as HTMLElement;
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(button('Try the breathing pause'));
+      const target = el.querySelector(`#${button('Try the breathing pause').getAttribute('aria-describedby') ?? ''}`);
+      expect(target?.textContent).toContain('How do you feel now?');
+      expect(target?.id).toBe(`msg-${String(story.messages().length - 1)}`);
+    });
+
+    it('keeps the heading focus when the chat opens with neither the invitation nor the Try button', () => {
+      expect(document.activeElement).toBe(el.querySelector('#chat-title'));
+    });
+  });
 });

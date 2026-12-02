@@ -2,7 +2,7 @@
   <header class="chat-header">
     <span class="chat-mark" aria-hidden="true"></span>
     <div>
-      <h1 id="chat-title" appFocusOnInit>DesabafaAI</h1>
+      <h1 id="chat-title" [appFocusOnInit]="!story.ended()">DesabafaAI</h1>
       <p class="chat-subtitle">AI emotional support</p>
     </div>
     <p class="concept-badge" data-testid="concept-badge">Concept: scripted chat, no AI</p>
@@ -12,7 +12,12 @@
   }
   <div class="chat-log" role="log" aria-live="polite" aria-label="Conversation">
     @for (message of story.messages(); track $index) {
-      <p class="bubble" [class.ai]="message.from === 'ai'" [class.user]="message.from === 'user'">
+      <p
+        class="bubble"
+        [id]="'msg-' + $index"
+        [class.ai]="message.from === 'ai'"
+        [class.user]="message.from === 'user'"
+      >
         {{ message.text }}
       </p>
     }
@@ -25,15 +30,33 @@
   </div>
   @if (story.invited()) {
     <div class="invite" data-testid="invite">
-      <p>A short breathing pause can help your body slow down. Want to try one, guided by your camera?</p>
+      <p id="chat-invite-text">
+        A short breathing pause can help your body slow down. Want to try one, guided by your camera?
+      </p>
       <div class="invite-actions">
-        <button type="button" class="primary" (click)="vitals.openWelcome()">Start breathing</button>
+        <button
+          type="button"
+          class="primary"
+          appFocusOnInit
+          aria-describedby="chat-invite-text"
+          (click)="vitals.openWelcome()"
+        >
+          Start breathing
+        </button>
         <button type="button" class="outline" (click)="story.decline()">Not now</button>
       </div>
     </div>
   }
   @if (story.ended() && !story.invited()) {
-    <button type="button" class="outline" (click)="story.reinvite()">Try the breathing pause</button>
+    <button
+      type="button"
+      class="outline"
+      appFocusOnInit
+      [attr.aria-describedby]="lastMessageId()"
+      (click)="story.reinvite()"
+    >
+      Try the breathing pause
+    </button>
   }
   <div class="chat-compose">
     <input

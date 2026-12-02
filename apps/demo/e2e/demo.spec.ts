@@ -136,7 +136,9 @@ test.describe('simulated module (?mock=1)', () => {
 });
 
 test.describe('story mode (?story=1&mock=1)', () => {
-  test('chat, breathing and back to the chat with the result', async ({ page }) => {
+  const MEASURED = /heart rate went from \d+ to \d+ bpm/;
+
+  async function breatheToSummary(page: Page): Promise<void> {
     await page.clock.install();
     await page.goto('/?story=1&mock=1');
     await expect(page.getByTestId('concept-badge')).toContainText('scripted chat, no AI');
@@ -160,7 +162,18 @@ test.describe('story mode (?story=1&mock=1)', () => {
     await page.clock.runFor(120_000);
 
     await expect(page.getByRole('heading', { name: 'Well done' })).toBeVisible();
+  }
+
+  test('chat, breathing and back to the chat with the measured result', async ({ page }) => {
+    await breatheToSummary(page);
     await page.getByRole('button', { name: 'Back to chat' }).click();
-    await expect(page.getByRole('log').locator('.bubble').last()).toContainText('How do you feel now?');
+    await expect(page.getByRole('log').locator('.bubble').last()).toContainText(MEASURED);
+    await expect(page.getByRole('button', { name: 'Try the breathing pause' })).toBeFocused();
+  });
+
+  test('Exit on the summary also brings the measured result to the chat', async ({ page }) => {
+    await breatheToSummary(page);
+    await page.getByRole('button', { name: 'Exit' }).click();
+    await expect(page.getByRole('log').locator('.bubble').last()).toContainText(MEASURED);
   });
 });

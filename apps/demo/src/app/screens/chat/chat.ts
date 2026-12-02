@@ -21,6 +21,8 @@ export class Chat {
       (noticeText(this.vitals.notice(), ACTION) || null),
   );
 
+  protected readonly lastMessageId = computed(() => `msg-${String(this.story.messages().length - 1)}`);
+
   protected onEnter(event: Event): void {
     if (event.target instanceof HTMLButtonElement) return;
     this.story.advance();
