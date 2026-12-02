@@ -123,6 +123,25 @@ describe('Chat', () => {
     expect(el.querySelector('[role="log"]')?.textContent).toContain("That's okay. I'm here whenever you want to try.");
   });
 
+  it('hides Next once the script ended and offers a way back to the invitation after "Not now"', async () => {
+    await playScript();
+    button('Not now').click();
+    await fixture.whenStable();
+
+    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Next')).toBe(false);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await fixture.whenStable();
+    expect(story.typing()).toBe(false);
+
+    button('Try the breathing pause').click();
+    await fixture.whenStable();
+
+    expect(el.querySelector('[data-testid="invite"]')).not.toBeNull();
+    expect(
+      Array.from(el.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Try the breathing pause'),
+    ).toBe(false);
+  });
+
   it('shows the camera error above the log, with the welcome text', async () => {
     fake.emit('error', { code: 'camera_denied', message: 'denied' });
     await fixture.whenStable();

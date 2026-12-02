@@ -5,6 +5,7 @@ import {
   CALIBRATION_MAX_S,
   EXERCISE_S,
   NO_FACE_TIMEOUT_S,
+  SIMULATED,
   STORY,
   VITALS_FACTORY,
   VitalsService,
@@ -568,6 +569,15 @@ describe('VitalsService', () => {
       expect(service.screen()).toBe('summary');
     });
 
+    it('backToChat leaves the welcome screen for the chat', () => {
+      configure(true);
+      service.openWelcome();
+
+      service.backToChat();
+
+      expect(service.screen()).toBe('chat');
+    });
+
     it('starts on welcome without story', () => {
       configure(false);
       expect(service.story).toBe(false);
@@ -592,6 +602,22 @@ describe('VitalsService', () => {
       fake.emit('estimate', WARMING_UP);
       expect(service.screen()).toBe('calibration');
       expect(service.faceFound()).toBe(true);
+    });
+
+    it('is false when simulated, even with a face estimate', async () => {
+      TestBed.resetTestingModule();
+      fake = new FakeVitals();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: VITALS_FACTORY, useValue: () => fake },
+          { provide: SIMULATED, useValue: true },
+        ],
+      });
+      service = TestBed.inject(VitalsService);
+      await service.consentAndStart(video);
+      fake.emit('estimate', WARMING_UP);
+      expect(service.screen()).toBe('calibration');
+      expect(service.faceFound()).toBe(false);
     });
   });
 });

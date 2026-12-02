@@ -61,4 +61,7 @@
     <p class="error" role="alert">{{ text }}</p>
   }
   <button type="button" class="primary" [disabled]="vitals.cameraOn()" (click)="turnOnCamera()">Turn on camera</button>
+  @if (vitals.story && !vitals.cameraOn()) {
+    <button type="button" class="outline" (click)="vitals.backToChat()">Back to chat</button>
+  }
 </section>

@@ -32,6 +32,9 @@
       </div>
     </div>
   }
+  @if (story.ended() && !story.invited()) {
+    <button type="button" class="outline" (click)="story.reinvite()">Try the breathing pause</button>
+  }
   <div class="chat-compose">
     <input
       type="text"
@@ -41,7 +44,9 @@
       placeholder="Type how you feel…"
       [value]="story.draft()"
     />
-    <button type="button" class="primary" (click)="story.advance()">Next</button>
+    @if (!story.ended()) {
+      <button type="button" class="primary" (click)="story.advance()">Next</button>
+    }
   </div>
   <p class="notice chat-disclaimer">AI support · not a substitute for a professional</p>
 </section>

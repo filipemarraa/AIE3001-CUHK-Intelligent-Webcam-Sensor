@@ -113,6 +113,25 @@ describe('StoryService', () => {
     expect(story.typing()).toBe(false);
     expect(story.invited()).toBe(false);
   });
+  it('ended turns true only after the whole script', () => {
+    expect(story.ended()).toBe(false);
+    for (let i = 0; i < 3; i += 1) {
+      story.advance();
+      vi.advanceTimersByTime(TYPING_MS);
+    }
+    expect(story.ended()).toBe(false);
+    story.advance();
+    vi.advanceTimersByTime(TYPING_MS);
+    expect(story.ended()).toBe(true);
+    story.reset();
+    expect(story.ended()).toBe(false);
+  });
+
+  it('reinvite shows the invitation again', () => {
+    story.decline();
+    story.reinvite();
+    expect(story.invited()).toBe(true);
+  });
 });
 
 describe('resultMessage', () => {

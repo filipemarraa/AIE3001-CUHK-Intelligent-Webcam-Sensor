@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import type { ExerciseSummary } from 'vitals-web';
 import { breathingRateText, heartRateText } from '../../format';
 
@@ -51,17 +51,18 @@ export class StoryService {
   private readonly _typing = signal(false);
   private readonly _draft = signal('');
   private readonly _invited = signal(false);
-  private position = 0;
+  private readonly position = signal(0);
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   readonly messages = this._messages.asReadonly();
   readonly typing = this._typing.asReadonly();
   readonly draft = this._draft.asReadonly();
   readonly invited = this._invited.asReadonly();
+  readonly ended = computed(() => this.position() >= SCRIPT.length);
 
   advance(): void {
-    if (this._typing() || this._invited() || this.position >= SCRIPT.length) return;
-    const line = SCRIPT[this.position];
+    if (this._typing() || this._invited() || this.ended()) return;
+    const line = SCRIPT[this.position()];
     if (!line) return;
     if (line.from === 'ai') {
       this._typing.set(true);
@@ -83,6 +84,10 @@ export class StoryService {
     this._invited.set(false);
   }
 
+  reinvite(): void {
+    this._invited.set(true);
+  }
+
   finish(summary: ExerciseSummary | null): void {
     this.append({ from: 'ai', text: resultMessage(summary) });
   }
@@ -90,7 +95,7 @@ export class StoryService {
   reset(): void {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
-    this.position = 0;
+    this.position.set(0);
     this._messages.set([]);
     this._typing.set(false);
     this._draft.set('');
@@ -99,8 +104,8 @@ export class StoryService {
 
   private commit(line: ChatMessage): void {
     this.append(line);
-    this.position += 1;
-    if (this.position >= SCRIPT.length) this._invited.set(true);
+    this.position.update((n) => n + 1);
+    if (this.ended()) this._invited.set(true);
   }
 
   private append(line: ChatMessage): void {

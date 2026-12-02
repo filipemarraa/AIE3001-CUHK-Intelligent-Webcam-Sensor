@@ -91,6 +91,7 @@ export class VitalsService {
   readonly starting = computed(() => this.cameraOnState() && this.screenState() === 'welcome');
 
   readonly faceFound = computed(() => {
+    if (this.simulated) return false;
     const e = this.estimateState();
     const screen = this.screenState();
     return (screen === 'calibration' || screen === 'exercise') && e !== null && e.reason !== 'no_face';
@@ -162,6 +163,10 @@ export class VitalsService {
   startAgain(): void {
     this.reset();
     this.clearMessages();
+  }
+
+  backToChat(): void {
+    this.exit();
   }
 
   exit(): void {

@@ -119,6 +119,21 @@ describe('App', () => {
     expect(el.querySelector('app-welcome')).not.toBeNull();
     expect(el.querySelector('[data-testid="camera-indicator"]')?.textContent).toMatch(/camera off/i);
   });
+
+  it('shows "Face found" on the stage only while a face is tracked', async () => {
+    const service = TestBed.inject(VitalsService);
+    await service.consentAndStart(document.createElement('video'));
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="face-found"]')).toBeNull();
+
+    fake.emit('estimate', estimate());
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="face-found"]')?.textContent.trim()).toBe('Face found');
+
+    fake.emit('estimate', estimate({ reason: 'no_face', hrBpm: null, confidence: 'invalid' }));
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="face-found"]')).toBeNull();
+  });
 });
 
 describe('App with the simulated module (?mock=1)', () => {
@@ -155,20 +170,6 @@ describe('App with the simulated module (?mock=1)', () => {
     expect(indicator()).toMatch(/camera off/i);
     expect(indicator()).not.toMatch(/camera on/i);
     expect(el.querySelector('.stage')?.textContent).toMatch(/camera is not used/i);
-  });
-
-  it('shows "Face found" on the stage only while a face is tracked', async () => {
-    const service = TestBed.inject(VitalsService);
-    await service.consentAndStart(document.createElement('video'));
-    await fixture.whenStable();
-    expect(el.querySelector('[data-testid="face-found"]')).toBeNull();
-
-    fake.emit('estimate', estimate());
-    await fixture.whenStable();
-    expect(el.querySelector('[data-testid="face-found"]')?.textContent.trim()).toBe('Face found');
-
-    fake.emit('estimate', estimate({ reason: 'no_face', hrBpm: null, confidence: 'invalid' }));
-    await fixture.whenStable();
     expect(el.querySelector('[data-testid="face-found"]')).toBeNull();
   });
 });
