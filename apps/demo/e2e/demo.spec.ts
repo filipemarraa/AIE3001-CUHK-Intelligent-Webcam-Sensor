@@ -134,3 +134,33 @@ test.describe('simulated module (?mock=1)', () => {
     await expect(page.getByRole('button', { name: 'Turn on camera' })).toBeVisible();
   });
 });
+
+test.describe('story mode (?story=1&mock=1)', () => {
+  test('chat, breathing and back to the chat with the result', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/?story=1&mock=1');
+    await expect(page.getByTestId('concept-badge')).toContainText('scripted chat, no AI');
+    await expect(page.getByTestId('simulated-banner')).toBeVisible();
+
+    const next = page.getByRole('button', { name: 'Next' });
+    const invite = page.getByTestId('invite');
+    for (let step = 0; step < 6 && !(await invite.isVisible()); step += 1) {
+      await next.click();
+      await page.clock.runFor(1_000);
+    }
+    await expect(invite).toBeVisible();
+    await page.getByRole('button', { name: 'Start breathing' }).click();
+
+    await turnOnCamera(page);
+    const exercise = page.getByRole('heading', { name: 'Breathe with the circle' });
+    for (let seconds = 0; seconds < 30 && !(await exercise.isVisible()); seconds += 1) {
+      await page.clock.runFor(1_000);
+    }
+    await expect(exercise).toBeVisible();
+    await page.clock.runFor(120_000);
+
+    await expect(page.getByRole('heading', { name: 'Well done' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to chat' }).click();
+    await expect(page.getByRole('log').locator('.bubble').last()).toContainText('How do you feel now?');
+  });
+});

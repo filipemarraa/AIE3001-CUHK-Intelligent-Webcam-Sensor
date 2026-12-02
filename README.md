@@ -125,6 +125,14 @@ Notes on the setup:
 - The toolchain is pinned exactly so that builds are repeatable: Angular and its build tooling at 22.2.3, `vite` 8.3.0 and `rolldown` 1.2.8 (root `devDependencies`), `playwright` 1.64.1, `@mediapipe/tasks-vision` 0.10.35.
 - The exhibition laptop procedure is in [docs/exhibition-checklist.md](docs/exhibition-checklist.md).
 
+## Presentation mode (`?story=1`)
+
+For the final presentation, `?story=1` opens a chat screen before the demo. The camera, the measurements and every number are real. The chat is scripted: no AI answers, and the screen says so with the badge "Concept: scripted chat, no AI".
+
+The flow: chat, then "Start breathing", consent, calibration, the breathing exercise and the summary. "Back to chat" returns to the conversation, where the closing message quotes only the values the exercise measured, or says no steady reading was obtained.
+
+To rehearse without a camera, use `?story=1&mock=1`: the simulated module drives the same flow and the banner says the numbers are not yours. Without `?story=1` the demo is unchanged.
+
 ## Using the module
 
 The real camera pipeline and the simulated module share one interface, so the interface can be developed and tested before the camera pipeline is finished.

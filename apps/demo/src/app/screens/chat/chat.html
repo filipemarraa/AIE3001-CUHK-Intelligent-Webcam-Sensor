@@ -17,8 +17,9 @@
       </p>
     }
     @if (story.typing()) {
-      <p class="bubble ai typing" data-testid="typing" aria-label="DesabafaAI is typing">
-        <span></span><span></span><span></span>
+      <p class="bubble ai typing" data-testid="typing">
+        <span class="visually-hidden">DesabafaAI is typing</span>
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
       </p>
     }
   </div>
