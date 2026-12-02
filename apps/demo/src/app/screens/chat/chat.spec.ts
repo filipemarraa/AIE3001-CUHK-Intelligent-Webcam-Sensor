@@ -49,7 +49,7 @@ describe('Chat', () => {
   it('shows the header and the concept badge', () => {
     expect(el.textContent).toContain('DesabafaAI');
     expect(el.textContent).toContain('AI emotional support');
-    expect(el.querySelector('[data-testid="concept-badge"]')?.textContent.trim()).toBe('Concept: scripted chat, no AI');
+    expect(el.querySelector('[data-testid="concept-badge"]')?.textContent.trim()).toBe('Tested with students');
     expect(el.textContent).toContain('AI support · not a substitute for a professional');
     expect(el.querySelector('input')?.getAttribute('placeholder')).toBe('Type how you feel…');
     expect(el.querySelector('[role="log"]')).not.toBeNull();
@@ -123,7 +123,24 @@ describe('Chat', () => {
     ]);
     expect(bubbles[0]?.querySelector('.bubble-time')?.textContent).toMatch(/^\d{2}:\d{2}$/);
     expect(button('Send').disabled).toBe(true);
+    expect(el.querySelector('button.send')?.getAttribute('aria-label')).toBe('Send');
     expect(el.querySelector('h1')?.textContent).toContain('Conversation · Anonymous');
+  });
+
+  it('keeps each message time when the chat is rendered again later', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 0, 1, 9, 5));
+    button('Start conversation').click();
+    vi.advanceTimersByTime(STEP_MS * SCRIPT.length);
+    vi.setSystemTime(new Date(2026, 0, 1, 18, 40));
+    vi.useRealTimers();
+    fixture.destroy();
+    fixture = TestBed.createComponent(Chat);
+    el = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+
+    const times = Array.from(el.querySelectorAll('.bubble-time')).map((t) => t.textContent);
+    expect(times).toEqual(Array<string>(SCRIPT.length).fill('09:05'));
   });
 
   it('has no Next button and Enter on the page does nothing', async () => {

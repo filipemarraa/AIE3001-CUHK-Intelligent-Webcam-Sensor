@@ -1368,29 +1368,6 @@ body:has(app-root.story) {
   color: var(--s-muted);
 }
 
-.course {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  color: var(--s-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
-.course img {
-  display: block;
-  width: auto;
-  height: 28px;
-}
-
-.bar-divider {
-  width: 1px;
-  height: 28px;
-  background: var(--s-border);
-}
-
 .story .on-device {
   margin: 0;
   font-size: 0.85rem;
@@ -1691,7 +1668,7 @@ body:has(app-root.story) {
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 4px 24px;
+  gap: 8px 32px;
   width: auto;
   max-width: 1168px;
   margin: 0 auto;
@@ -1711,7 +1688,14 @@ body:has(app-root.story) {
 }
 
 .story .affiliation-item img {
-  display: none;
+  display: block;
+  flex: none;
+  width: auto;
+  height: 28px;
+}
+
+.story .affiliation-item:nth-child(2) img {
+  height: 24px;
 }
 
 .story .affiliation-item p {
@@ -1732,7 +1716,7 @@ body:has(app-root.story) {
 }
 
 .story .affiliation.dim {
-  opacity: 0.4;
+  opacity: 0.7;
 }
 
 @keyframes msg-in {
@@ -1771,8 +1755,6 @@ body:has(app-root.story) {
     gap: 8px;
   }
 
-  .course,
-  .bar-divider,
   .brand-tag {
     display: none;
   }
@@ -1847,9 +1829,18 @@ body:has(app-root.story) {
   }
 
   .story .affiliation {
-    gap: 2px 16px;
-    padding: 6px 16px 10px;
+    gap: 6px 20px;
+    padding: 8px 16px 10px;
     font-size: 0.7rem;
+    text-align: center;
+  }
+
+  .story .affiliation-item img {
+    height: 22px;
+  }
+
+  .story .affiliation-item:nth-child(2) img {
+    height: 20px;
   }
 }
 

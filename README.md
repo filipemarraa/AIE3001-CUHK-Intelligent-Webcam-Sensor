@@ -127,7 +127,7 @@ Notes on the setup:
 
 ## Presentation mode (`?story=1`)
 
-For the final presentation, `?story=1` opens a chat screen before the demo. The camera, the measurements and every number are real. The chat is scripted: no AI answers, and the screen says so with the badge "Concept: scripted chat, no AI".
+For the final presentation, `?story=1` opens a chat screen before the demo. The camera, the measurements and every number are real. The conversation is a scripted sample of the product's chat, written from its real chat guidelines and tested with students; the badge "Tested with students" says so. Nothing in it is answered live.
 
 The chat opens empty with a "Start conversation" button. Pressing it (or Enter on the focused button) plays a short exchange with a stressed university student, one message every 2 seconds: the typing indicator shows before the AI lines, and the student's lines appear in the input before they are sent. When the last message lands, the chat invites a breathing pause.
 

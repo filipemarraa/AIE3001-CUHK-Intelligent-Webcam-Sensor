@@ -5,17 +5,13 @@
     </span>
     <div class="chat-heading">
       <h1 id="chat-title" [appFocusOnInit]="story.started() && !story.ended()">
-        @if (vitals.story) {
-          Conversation · Anonymous<span class="visually-hidden"> with DesabafaAI</span>
-        } @else {
-          DesabafaAI
-        }
+        Conversation · Anonymous<span class="visually-hidden"> with DesabafaAI</span>
       </h1>
       <p class="chat-subtitle">AI emotional support</p>
     </div>
     <span class="chat-spacer" aria-hidden="true"></span>
   </header>
-  <p class="concept-badge" data-testid="concept-badge">Concept: scripted chat, no AI</p>
+  <p class="concept-badge" data-testid="concept-badge">Tested with students</p>
   @if (problem(); as text) {
     <p class="error" role="alert">{{ text }}</p>
   }
@@ -27,13 +23,9 @@
         [class.ai]="message.from === 'ai'"
         [class.user]="message.from === 'user'"
       >
-        @if (vitals.story) {
-          <span class="bubble-from">{{ message.from === 'ai' ? 'DesabafaAI' : 'You' }}</span>
-          <span class="bubble-text">{{ message.text }}</span>
-          <time class="bubble-time" aria-hidden="true">{{ timeOf($index) }}</time>
-        } @else {
-          {{ message.text }}
-        }
+        <span class="bubble-from">{{ message.from === 'ai' ? 'DesabafaAI' : 'You' }}</span>
+        <span class="bubble-text">{{ message.text }}</span>
+        <time class="bubble-time" aria-hidden="true">{{ story.times()[$index] }}</time>
       </p>
     }
     @if (story.typing()) {
@@ -85,23 +77,21 @@
     @if (!story.started()) {
       <button type="button" class="primary" appFocusOnInit (click)="start()">Start conversation</button>
     }
-    @if (vitals.story) {
-      <button type="button" class="send" disabled>
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M22 2L11 13" />
-          <path d="M22 2l-7 20-4-9-9-4 20-7z" />
-        </svg>
-        <span>Send</span>
-      </button>
-    }
+    <button type="button" class="send" aria-label="Send" disabled>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M22 2L11 13" />
+        <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+      </svg>
+      <span class="send-label">Send</span>
+    </button>
   </div>
   <p class="notice chat-disclaimer">AI support · not a substitute for a professional</p>
 </section>

@@ -8,12 +8,6 @@
           <span class="brand-tag">Emotional support network</span>
         </span>
       </p>
-      <p class="course">
-        <img src="/logos/cuhksz.png" alt="" width="35" height="28" />
-        <img src="/logos/sai.png" alt="" width="35" height="28" />
-        <span>AIE 3001</span>
-      </p>
-      <span class="bar-divider" aria-hidden="true"></span>
       <p class="on-device">Runs on this device</p>
       <p class="camera-indicator" data-testid="camera-indicator" [class.on]="cameraOn()" aria-live="polite">
         {{ vitals.simulated ? 'Camera off (simulation)' : cameraOn() ? 'Camera on' : 'Camera off' }}

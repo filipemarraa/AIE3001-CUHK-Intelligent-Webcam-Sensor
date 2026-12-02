@@ -20,6 +20,10 @@ export const STEP_MS = 2000;
 const DECLINE_TEXT = "That's okay. I'm here whenever you want to try.";
 const NO_READING_TEXT = "I couldn't get a steady reading this time, but the pause still counts. How do you feel now?";
 
+export function clockTime(date: Date): string {
+  return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
 function finiteOrNull(value: number | null | undefined): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
@@ -47,6 +51,7 @@ export function resultMessage(summary: ExerciseSummary | null): string {
 @Injectable({ providedIn: 'root' })
 export class StoryService {
   private readonly _messages = signal<readonly ChatMessage[]>([]);
+  private readonly _times = signal<readonly string[]>([]);
   private readonly _typing = signal(false);
   private readonly _draft = signal('');
   private readonly _invited = signal(false);
@@ -55,6 +60,7 @@ export class StoryService {
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   readonly messages = this._messages.asReadonly();
+  readonly times = this._times.asReadonly();
   readonly typing = this._typing.asReadonly();
   readonly draft = this._draft.asReadonly();
   readonly invited = this._invited.asReadonly();
@@ -87,6 +93,7 @@ export class StoryService {
     this.position.set(0);
     this._started.set(false);
     this._messages.set([]);
+    this._times.set([]);
     this._typing.set(false);
     this._draft.set('');
     this._invited.set(false);
@@ -114,5 +121,6 @@ export class StoryService {
 
   private append(line: ChatMessage): void {
     this._messages.update((messages) => [...messages, line]);
+    this._times.update((times) => [...times, clockTime(new Date())]);
   }
 }

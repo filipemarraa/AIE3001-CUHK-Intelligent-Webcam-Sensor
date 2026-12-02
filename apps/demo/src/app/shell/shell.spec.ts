@@ -119,7 +119,7 @@ describe('Shell Exit', () => {
       expect(el.querySelector('.brand img')?.getAttribute('src')).toBe('desabafaai-mark.png');
       expect(el.querySelector('.brand-name')?.textContent.trim()).toBe('Desabafa AI');
       expect(el.querySelector('.brand-tag')?.textContent.trim()).toBe('Emotional support network');
-      expect(el.querySelectorAll('.course img').length).toBe(2);
+      expect(el.querySelector('.course')).toBeNull();
       expect(el.querySelector('[data-testid="camera-indicator"]')?.getAttribute('aria-live')).toBe('polite');
       expect(el.querySelector('button.exit')?.textContent.trim()).toBe('Exit');
       expect(text()).toContain('Runs on this device');

@@ -23,7 +23,6 @@ export class Chat {
   protected readonly lastMessageId = computed(() => `msg-${String(this.story.messages().length - 1)}`);
 
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
-  private readonly stamps: string[] = [];
   private readonly injector = inject(Injector);
 
   constructor() {
@@ -37,13 +36,6 @@ export class Chat {
         { injector: this.injector },
       );
     });
-  }
-
-  protected timeOf(index: number): string {
-    const count = this.story.messages().length;
-    if (this.stamps.length > count) this.stamps.length = count;
-    this.stamps[index] ??= new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    return this.stamps[index];
   }
 
   private scrollToEnd(): void {

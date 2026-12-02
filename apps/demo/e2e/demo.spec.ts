@@ -141,7 +141,7 @@ test.describe('story mode (?story=1&mock=1)', () => {
   async function breatheToSummary(page: Page): Promise<void> {
     await page.clock.install();
     await page.goto('/?story=1&mock=1');
-    await expect(page.getByTestId('concept-badge')).toContainText('scripted chat, no AI');
+    await expect(page.getByTestId('concept-badge')).toContainText('Tested with students');
     await expect(page.getByTestId('simulated-banner')).toBeVisible();
 
     await page.getByRole('button', { name: 'Start conversation' }).click();
