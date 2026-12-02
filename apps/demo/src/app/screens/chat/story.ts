@@ -21,9 +21,15 @@ export const TYPING_MS = 900;
 const DECLINE_TEXT = "That's okay. I'm here whenever you want to try.";
 const NO_READING_TEXT = "I couldn't get a steady reading this time, but the pause still counts. How do you feel now?";
 
+function finiteOrNull(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 export function resultMessage(summary: ExerciseSummary | null): string {
   if (!summary) return NO_READING_TEXT;
-  const { hrStart, hrEnd, rrMean } = summary;
+  const hrStart = finiteOrNull(summary.hrStart);
+  const hrEnd = finiteOrNull(summary.hrEnd);
+  const rrMean = finiteOrNull(summary.rrMean);
   const clauses: string[] = [];
   if (hrStart !== null && hrEnd !== null) {
     clauses.push(`your heart rate went from ${heartRateText(hrStart)} to ${heartRateText(hrEnd)} bpm`);

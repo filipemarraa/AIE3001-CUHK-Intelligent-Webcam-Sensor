@@ -148,4 +148,13 @@ describe('resultMessage', () => {
     expect(resultMessage(null)).toBe(fallback);
     expect(resultMessage(summary())).toBe(fallback);
   });
+
+  it('treats non-finite values as unavailable', () => {
+    expect(resultMessage(summary({ hrStart: NaN, hrEnd: 70, rrMean: 6 }))).toBe(
+      'While you breathed, your heart rate was 70 bpm at the end and your breathing averaged 6.0 breaths/min. How do you feel now?',
+    );
+    expect(resultMessage(summary({ hrStart: NaN, hrEnd: NaN, rrMean: NaN }))).toBe(
+      "I couldn't get a steady reading this time, but the pause still counts. How do you feel now?",
+    );
+  });
 });
