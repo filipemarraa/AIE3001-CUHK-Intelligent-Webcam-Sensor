@@ -1,12 +1,15 @@
 <section class="chat" aria-labelledby="chat-title">
   <header class="chat-header">
-    <span class="chat-mark" aria-hidden="true"></span>
-    <div>
+    <span class="chat-mark" aria-hidden="true">
+      <img src="desabafaai-logo.png" alt="" width="24" height="24" />
+    </span>
+    <div class="chat-heading">
       <h1 id="chat-title" [appFocusOnInit]="!story.ended()">DesabafaAI</h1>
       <p class="chat-subtitle">AI emotional support</p>
     </div>
-    <p class="concept-badge" data-testid="concept-badge">Concept: scripted chat, no AI</p>
+    <span class="chat-spacer" aria-hidden="true"></span>
   </header>
+  <p class="concept-badge" data-testid="concept-badge">Concept: scripted chat, no AI</p>
   @if (problem(); as text) {
     <p class="error" role="alert">{{ text }}</p>
   }
