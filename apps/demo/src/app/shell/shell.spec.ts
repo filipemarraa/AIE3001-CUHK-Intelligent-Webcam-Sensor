@@ -1,7 +1,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { ExerciseSummary } from 'vitals-web';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { StoryService } from '../screens/chat/story';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { STEP_MS, StoryService } from '../screens/chat/story';
 import { FakeVitals } from '../testing/fake-vitals';
 import { STORY, VITALS_FACTORY, VitalsService } from '../vitals.service';
 import { Shell } from './shell';
@@ -56,6 +56,22 @@ describe('Shell Exit', () => {
       expect(story.messages().at(-1)?.text).toMatch(/heart rate went from \d+ to \d+ bpm/);
     });
 
+    it('on the chat restarts the conversation', () => {
+      vi.useFakeTimers();
+      story.start();
+      vi.advanceTimersByTime(STEP_MS * 2);
+      expect(story.messages().length).toBe(2);
+
+      exit();
+
+      expect(vitals.screen()).toBe('chat');
+      expect(story.started()).toBe(false);
+      expect(story.messages()).toEqual([]);
+      vi.advanceTimersByTime(STEP_MS * 10);
+      expect(story.messages()).toEqual([]);
+      vi.useRealTimers();
+    });
+
     it('elsewhere leaves the chat untouched', () => {
       vitals.openWelcome();
 
@@ -69,6 +85,14 @@ describe('Shell Exit', () => {
   describe('regular mode', () => {
     beforeEach(() => {
       setup(false);
+    });
+
+    it('on the chat does not touch the story', () => {
+      story.finish(null);
+
+      exit();
+
+      expect(story.messages().length).toBe(1);
     });
 
     it('on the summary screen only exits', () => {

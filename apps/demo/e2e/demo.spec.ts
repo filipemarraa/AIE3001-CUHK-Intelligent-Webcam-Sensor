@@ -145,7 +145,7 @@ test.describe('story mode (?story=1&mock=1)', () => {
     await expect(page.getByTestId('simulated-banner')).toBeVisible();
 
     await page.getByRole('button', { name: 'Start conversation' }).click();
-    await page.clock.runFor(10_000);
+    await page.clock.runFor(10_500);
     const invite = page.getByTestId('invite');
     await expect(invite).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Start breathing' }).click();

@@ -60,6 +60,15 @@ describe('Chat', () => {
     expect(document.activeElement).toBe(button('Start conversation'));
   });
 
+  it('keeps the Start, invite and Try buttons in the Tab order', async () => {
+    expect(button('Start conversation').hasAttribute('tabindex')).toBe(false);
+    await playScript();
+    expect(button('Start breathing').hasAttribute('tabindex')).toBe(false);
+    button('Not now').click();
+    await fixture.whenStable();
+    expect(button('Try the breathing pause').hasAttribute('tabindex')).toBe(false);
+  });
+
   it('Start hides the button, moves focus to the log and plays one message every STEP_MS', () => {
     vi.useFakeTimers();
     button('Start conversation').click();

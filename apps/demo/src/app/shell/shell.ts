@@ -13,7 +13,11 @@ export class Shell {
   protected readonly cameraOn = computed(() => !this.vitals.simulated && this.vitals.cameraOn());
 
   protected exit(): void {
-    if (this.vitals.story && this.vitals.screen() === 'summary') this.story.finish(this.vitals.summary());
+    if (this.vitals.story) {
+      const screen = this.vitals.screen();
+      if (screen === 'summary') this.story.finish(this.vitals.summary());
+      else if (screen === 'chat') this.story.reset();
+    }
     this.vitals.exit();
   }
 }
