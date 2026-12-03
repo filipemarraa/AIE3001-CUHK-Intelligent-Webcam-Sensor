@@ -41,6 +41,10 @@ export function isCrisis(text: string): boolean {
 }
 
 const DECLINE_TEXT = "That's okay. I'm here whenever you want to try.";
+const NUMBER_WORDS =
+  /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b/i;
+const SIGNED_NUMBER = /[-+\u2212]\d/;
+
 const NO_READING_TEXT = "I couldn't get a steady reading this time, but the pause still counts. How do you feel now?";
 
 export function clockTime(date: Date): string {
@@ -60,6 +64,7 @@ function allowedNumbers(values: ChatValues): Set<string> {
 }
 
 function usesOnlyAllowedNumbers(text: string, values: ChatValues): boolean {
+  if (SIGNED_NUMBER.test(text) || NUMBER_WORDS.test(text)) return false;
   const allowed = allowedNumbers(values);
   return (text.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => allowed.has(n));
 }
@@ -97,12 +102,16 @@ export class StoryService {
   private readonly _typingEnabled = signal(false);
   private readonly _liveDone = signal(false);
   private readonly _pending = signal(false);
+  private readonly _openerDone = signal(false);
+  private readonly _lastFromModel = signal(true);
+  private readonly _inviteBlocked = signal(false);
   private readonly position = signal(0);
   private timer: ReturnType<typeof setTimeout> | null = null;
   private token = 0;
   private openerDone = false;
   private studentIndex = 0;
   private replies = 0;
+  private readonly excluded = new Set<number>();
 
   readonly messages = this._messages.asReadonly();
   readonly times = this._times.asReadonly();
@@ -113,6 +122,8 @@ export class StoryService {
   readonly live = this._live.asReadonly();
   readonly typingEnabled = this._typingEnabled.asReadonly();
   readonly ended = computed(() => this.position() >= SCRIPT.length || this._liveDone());
+  readonly liveSource = computed(() => this._live() && this._lastFromModel());
+  readonly canTypeOwn = computed(() => this._live() && this._openerDone() && !this._typingEnabled());
   readonly canSend = computed(
     () => this._typingEnabled() && !this._pending() && this._draft().trim() !== '' && this.aiTurns() < MAX_AI_TURNS,
   );
@@ -131,7 +142,7 @@ export class StoryService {
   }
 
   enableTyping(): void {
-    if (!this._live() || !this._started()) return;
+    if (!this.canTypeOwn()) return;
     this.clearTimer();
     this._typingEnabled.set(true);
     this._draft.set('');
@@ -149,6 +160,7 @@ export class StoryService {
   }
 
   decline(): void {
+    this._lastFromModel.set(false);
     this.append({ from: 'ai', text: DECLINE_TEXT });
     this._invited.set(false);
   }
@@ -160,6 +172,7 @@ export class StoryService {
   finish(summary: ExerciseSummary | null): void {
     this._invited.set(false);
     if (!this._live()) {
+      this._lastFromModel.set(false);
       this.append({ from: 'ai', text: resultMessage(summary) });
       return;
     }
@@ -180,6 +193,10 @@ export class StoryService {
     this._typingEnabled.set(false);
     this._liveDone.set(false);
     this._pending.set(false);
+    this._openerDone.set(false);
+    this._lastFromModel.set(true);
+    this._inviteBlocked.set(false);
+    this.excluded.clear();
     this.openerDone = false;
     this.studentIndex = 0;
     this.replies = 0;
@@ -208,6 +225,7 @@ export class StoryService {
       this.commit(line);
       if (this.position() === 1) {
         this.openerDone = true;
+        this._openerDone.set(true);
         if (this._live()) {
           this.nextStudentLine();
           return;
@@ -240,13 +258,20 @@ export class StoryService {
 
   private async say(text: string): Promise<void> {
     const token = this.token;
+    this.excluded.add(this._messages().length);
     this.append({ from: 'user', text });
     if (isCrisis(text)) {
       this.clearTimer();
       this._typingEnabled.set(this._live());
+      this._inviteBlocked.set(true);
+      this._invited.set(false);
+      this._liveDone.set(true);
+      this._lastFromModel.set(false);
+      this.excluded.add(this._messages().length);
       this.append({ from: 'ai', text: CRISIS_REPLY });
       return;
     }
+    this.excluded.delete(this._messages().length - 1);
     this._typing.set(true);
     this._pending.set(true);
     const answer = await this.api.reply(this.apiMessages());
@@ -260,6 +285,7 @@ export class StoryService {
     this.replies += 1;
     const fallback = FALLBACK_REPLIES[Math.min(this.replies, FALLBACK_REPLIES.length) - 1] ?? '';
     const leadsIntoPause = answer === null && this.replies >= FALLBACK_REPLIES.length;
+    this._lastFromModel.set(answer !== null);
     this.append({ from: 'ai', text: answer?.reply ?? fallback });
     const turnsUsed = this.aiTurns() >= MAX_AI_TURNS;
     if (answer?.offerBreathing === true || leadsIntoPause || this.replies >= LIVE_REPLIES_BEFORE_INVITE || turnsUsed) {
@@ -278,7 +304,7 @@ export class StoryService {
     this.clearTimer();
     if (!this._typingEnabled()) this._draft.set('');
     this._liveDone.set(true);
-    this._invited.set(true);
+    if (!this._inviteBlocked()) this._invited.set(true);
   }
 
   private async finishLive(summary: ExerciseSummary | null): Promise<void> {
@@ -293,11 +319,13 @@ export class StoryService {
     if (token !== this.token) return;
     this._typing.set(false);
     const usable = answer !== null && usesOnlyAllowedNumbers(answer.reply, values);
+    this._lastFromModel.set(usable);
     this.append({ from: 'ai', text: usable ? answer.reply : resultMessage(summary) });
   }
 
   private apiMessages(): ApiMessage[] {
     return this._messages()
+      .filter((_, i) => !this.excluded.has(i))
       .slice(-MAX_API_MESSAGES)
       .map((m) => ({
         role: m.from === 'ai' ? ('assistant' as const) : ('user' as const),

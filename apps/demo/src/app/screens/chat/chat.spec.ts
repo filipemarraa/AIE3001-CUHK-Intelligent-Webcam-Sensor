@@ -318,8 +318,14 @@ describe('Chat mode', () => {
   const typeOwn = (el: HTMLElement) =>
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Type your own');
 
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    HTMLElement.prototype.scrollTo = vi.fn();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it('shows "Scripted" next to the badge when the server is not live', async () => {
@@ -337,14 +343,19 @@ describe('Chat mode', () => {
     const { el, fixture } = await render(true);
     expect(typeOwn(el)).toBeUndefined();
     expect(input(el)?.readOnly).toBe(true);
+    vi.useFakeTimers();
     Array.from(el.querySelectorAll('button'))
       .find((b) => b.textContent.trim() === 'Start conversation')
       ?.click();
-    await fixture.whenStable();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(typeOwn(el)).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(STEP_MS);
+    fixture.detectChanges();
     const own = typeOwn(el);
     expect(own).toBeDefined();
     own?.click();
-    await fixture.whenStable();
+    fixture.detectChanges();
     expect(input(el)?.readOnly).toBe(false);
     expect(typeOwn(el)).toBeUndefined();
     const send = el.querySelector<HTMLButtonElement>('button.send');
@@ -353,7 +364,7 @@ describe('Chat mode', () => {
     if (field === null) throw new Error('no input');
     field.value = 'hello';
     field.dispatchEvent(new Event('input'));
-    await fixture.whenStable();
+    fixture.detectChanges();
     expect(send?.disabled).toBe(false);
   });
 

@@ -427,6 +427,91 @@ describe('StoryService live mode', () => {
     });
   });
 
+  describe('after a crisis message', () => {
+    async function afterInvite(): Promise<void> {
+      api.replies = [ok('Racing mind. Want a short pause?', true), ok('Glad you said it. What is going on?')];
+      story.start();
+      await advance(STEP_MS * 2 + 1500 + STEP_MS);
+      expect(story.invited()).toBe(true);
+      story.enableTyping();
+    }
+
+    it('clears the invite and does not bring it back by itself', async () => {
+      await afterInvite();
+      story.setDraft('I want to die');
+      story.sendTyped();
+      await advance(0);
+      expect(story.invited()).toBe(false);
+      expect(texts().at(-1)).toBe(CRISIS_REPLY);
+      story.setDraft('ok, a bit calmer');
+      story.sendTyped();
+      await advance(0);
+      expect(story.invited()).toBe(false);
+      story.reinvite();
+      expect(story.invited()).toBe(true);
+    });
+
+    it('keeps the crisis message and its reply out of what the model gets next', async () => {
+      await afterInvite();
+      story.setDraft('I want to die');
+      story.sendTyped();
+      await advance(0);
+      story.setDraft('ok, a bit calmer');
+      story.sendTyped();
+      await advance(0);
+      const last = api.sent.at(-1) ?? [];
+      expect(last.at(-1)).toEqual({ role: 'user', content: 'ok, a bit calmer' });
+      expect(last.some((m) => m.content === CRISIS_REPLY || m.content === 'I want to die')).toBe(false);
+      expect(texts().at(-1)).toBe('Glad you said it. What is going on?');
+    });
+  });
+
+  describe('the source of the latest AI message', () => {
+    it('is live after a model reply, scripted after a fallback, live again after the next model reply', async () => {
+      api.replies = [null, ok('Back with a real one. What else?')];
+      story.start();
+      await advance(STEP_MS * 2);
+      expect(story.liveSource()).toBe(false);
+      story.enableTyping();
+      story.setDraft('hello again');
+      story.sendTyped();
+      await advance(0);
+      expect(story.liveSource()).toBe(true);
+    });
+
+    it('is live before the first reply and scripted after a crisis reply', async () => {
+      story.start();
+      await advance(STEP_MS);
+      expect(story.liveSource()).toBe(true);
+      story.enableTyping();
+      story.setDraft('I want to die');
+      story.sendTyped();
+      await advance(0);
+      expect(story.liveSource()).toBe(false);
+    });
+
+    it('is scripted when the status is not live', async () => {
+      api.online = false;
+      story.start();
+      await advance(STEP_MS);
+      expect(story.liveSource()).toBe(false);
+    });
+  });
+
+  describe('typing your own before the opener', () => {
+    it('is not available until the opener has landed', async () => {
+      story.start();
+      await advance(0);
+      expect(story.canTypeOwn()).toBe(false);
+      story.enableTyping();
+      expect(story.typingEnabled()).toBe(false);
+      await advance(STEP_MS);
+      expect(story.messages()).toEqual([first]);
+      expect(story.draft()).toBe(second.text);
+      expect(story.canTypeOwn()).toBe(true);
+    });
+  });
+
   describe('finish', () => {
     const FULL = summary({ hrStart: 82, hrEnd: 74, rrMean: 6.04 });
 
@@ -469,6 +554,31 @@ describe('StoryService live mode', () => {
       expect(story.messages().at(-1)?.text).toBe(resultMessage(FULL));
     });
 
+    it.each([
+      ['a minus sign', 'Heart rate -74 at the end.'],
+      ['a plus sign', 'Breathing +6.0 now.'],
+      ['a number word', 'Your heart rate dropped by seventy beats.'],
+      ['a capitalised number word', 'Twenty seconds in, you looked calmer.'],
+      ['"hundred"', 'A hundred small breaths.'],
+      ['a unicode minus', 'Heart rate \u221274 at the end.'],
+    ])('rejects a reply with %s', async (_name, text) => {
+      api.resultReply = ok(text);
+      story.start();
+      await advance(0);
+      story.finish(FULL);
+      await advance(0);
+      expect(story.messages().at(-1)?.text).toBe(resultMessage(FULL));
+    });
+
+    it('does not mistake words that contain a number word', async () => {
+      api.resultReply = ok('Heart rate 74 and breathing 6.0, a gentle ending. How do you feel?');
+      story.start();
+      await advance(0);
+      story.finish(FULL);
+      await advance(0);
+      expect(story.messages().at(-1)?.text).toBe('Heart rate 74 and breathing 6.0, a gentle ending. How do you feel?');
+    });
+
     it('falls back to the fixed message on failure', async () => {
       story.start();
       await advance(0);
@@ -487,6 +597,14 @@ describe('StoryService live mode', () => {
       api.pending[0]?.(ok('late 82'));
       await advance(0);
       expect(story.messages()).toEqual([]);
+    });
+
+    it('moves the source with the result reply', async () => {
+      story.start();
+      await advance(0);
+      story.finish(FULL);
+      await advance(0);
+      expect(story.liveSource()).toBe(false);
     });
 
     it('stays synchronous and never calls the API in scripted mode', async () => {

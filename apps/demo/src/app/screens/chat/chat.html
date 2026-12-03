@@ -13,8 +13,8 @@
   </header>
   <div class="concept-badges">
     <p class="concept-badge" data-testid="concept-badge">Tested with students</p>
-    <p class="concept-badge mode-chip" [class.live]="story.live()" data-testid="chat-mode">
-      {{ story.live() ? 'Live AI' : 'Scripted' }}
+    <p class="concept-badge mode-chip" [class.live]="story.liveSource()" data-testid="chat-mode">
+      {{ story.liveSource() ? 'Live AI' : 'Scripted' }}
     </p>
   </div>
   @if (problem(); as text) {
@@ -102,7 +102,7 @@
       <span class="send-label">Send</span>
     </button>
   </div>
-  @if (story.live() && story.started() && !story.typingEnabled()) {
+  @if (story.canTypeOwn()) {
     <button type="button" class="type-own" (click)="typeOwn()">Type your own</button>
   }
   <p class="notice chat-disclaimer">AI support · not a substitute for a professional</p>
