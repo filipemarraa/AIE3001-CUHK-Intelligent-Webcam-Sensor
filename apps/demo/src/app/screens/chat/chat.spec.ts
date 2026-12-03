@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeVitals } from '../../testing/fake-vitals';
 import { CALIBRATION_MAX_S, STORY, VITALS_FACTORY, VitalsService } from '../../vitals.service';
 import { Chat } from './chat';
+import { ChatApi } from './chat-api';
 import { SCRIPT, STEP_MS, StoryService } from './story';
 
 describe('Chat', () => {
@@ -290,5 +291,80 @@ describe('Chat', () => {
       expect(story.ended()).toBe(true);
       expect(el.querySelector('[data-testid="invite"]')).not.toBeNull();
     });
+  });
+});
+
+describe('Chat mode', () => {
+  async function render(online: boolean): Promise<{ el: HTMLElement; fixture: ComponentFixture<Chat> }> {
+    const api = {
+      status: () => Promise.resolve(online),
+      reply: () => Promise.resolve(null),
+      result: () => Promise.resolve(null),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: VITALS_FACTORY, useValue: () => new FakeVitals() },
+        { provide: STORY, useValue: true },
+        { provide: ChatApi, useValue: api },
+      ],
+    });
+    const fixture = TestBed.createComponent(Chat);
+    await fixture.whenStable();
+    return { el: fixture.nativeElement as HTMLElement, fixture };
+  }
+
+  const chip = (el: HTMLElement) => el.querySelector('[data-testid="chat-mode"]')?.textContent.trim();
+  const input = (el: HTMLElement) => el.querySelector<HTMLInputElement>('.chat-input');
+  const typeOwn = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Type your own');
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows "Scripted" next to the badge when the server is not live', async () => {
+    const { el } = await render(false);
+    expect(chip(el)).toBe('Scripted');
+    expect(el.querySelector('[data-testid="concept-badge"]')?.textContent.trim()).toBe('Tested with students');
+  });
+
+  it('shows "Live AI" when the server is live', async () => {
+    const { el } = await render(true);
+    expect(chip(el)).toBe('Live AI');
+  });
+
+  it('offers "Type your own" only in live mode after the start, and it unlocks the input and Send', async () => {
+    const { el, fixture } = await render(true);
+    expect(typeOwn(el)).toBeUndefined();
+    expect(input(el)?.readOnly).toBe(true);
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => b.textContent.trim() === 'Start conversation')
+      ?.click();
+    await fixture.whenStable();
+    const own = typeOwn(el);
+    expect(own).toBeDefined();
+    own?.click();
+    await fixture.whenStable();
+    expect(input(el)?.readOnly).toBe(false);
+    expect(typeOwn(el)).toBeUndefined();
+    const send = el.querySelector<HTMLButtonElement>('button.send');
+    expect(send?.disabled).toBe(true);
+    const field = input(el);
+    if (field === null) throw new Error('no input');
+    field.value = 'hello';
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(send?.disabled).toBe(false);
+  });
+
+  it('never offers "Type your own" in scripted mode', async () => {
+    const { el, fixture } = await render(false);
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => b.textContent.trim() === 'Start conversation')
+      ?.click();
+    await fixture.whenStable();
+    expect(typeOwn(el)).toBeUndefined();
+    expect(input(el)?.readOnly).toBe(true);
+    expect(el.querySelector<HTMLButtonElement>('button.send')?.disabled).toBe(true);
   });
 });

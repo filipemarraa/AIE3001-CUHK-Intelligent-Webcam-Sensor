@@ -1,6 +1,7 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import type { ExerciseSummary } from 'vitals-web';
 import { breathingRateText, heartRateText } from '../../format';
+import { ChatApi, type ApiMessage, type ChatReply, type ChatValues } from './chat-api';
 
 export interface ChatMessage {
   from: 'ai' | 'user';
@@ -16,6 +17,28 @@ export const SCRIPT: readonly ChatMessage[] = [
 ];
 
 export const STEP_MS = 2000;
+export const REPLY_GAP_MS = 1500;
+export const MAX_AI_TURNS = 8;
+export const MAX_TYPED_CHARS = 500;
+const MAX_API_MESSAGES = 16;
+const LIVE_REPLIES_BEFORE_INVITE = 3;
+
+const RESERVE_LINE = 'Honestly, I just want my head to stop for a bit.';
+const STUDENT_LINES: readonly string[] = [
+  (SCRIPT[1] as ChatMessage).text,
+  (SCRIPT[3] as ChatMessage).text,
+  RESERVE_LINE,
+];
+const FALLBACK_REPLIES: readonly string[] = [(SCRIPT[2] as ChatMessage).text, (SCRIPT[4] as ChatMessage).text];
+
+export const CRISIS_REPLY =
+  "I'm really glad you told me. You deserve support right now. Please reach out to a local crisis line or someone you trust.";
+
+const CRISIS_TERMS = /kill myself|suicid|end my life|self[- ]?harm|hurt myself|want to die|cut myself/i;
+
+export function isCrisis(text: string): boolean {
+  return CRISIS_TERMS.test(text);
+}
 
 const DECLINE_TEXT = "That's okay. I'm here whenever you want to try.";
 const NO_READING_TEXT = "I couldn't get a steady reading this time, but the pause still counts. How do you feel now?";
@@ -26,6 +49,19 @@ export function clockTime(date: Date): string {
 
 function finiteOrNull(value: number | null | undefined): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function allowedNumbers(values: ChatValues): Set<string> {
+  const allowed = new Set<string>();
+  if (values.hrStart !== null) allowed.add(heartRateText(values.hrStart));
+  if (values.hrEnd !== null) allowed.add(heartRateText(values.hrEnd));
+  if (values.rrMean !== null) allowed.add(breathingRateText(values.rrMean));
+  return allowed;
+}
+
+function usesOnlyAllowedNumbers(text: string, values: ChatValues): boolean {
+  const allowed = allowedNumbers(values);
+  return (text.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => allowed.has(n));
 }
 
 export function resultMessage(summary: ExerciseSummary | null): string {
@@ -50,14 +86,23 @@ export function resultMessage(summary: ExerciseSummary | null): string {
 
 @Injectable({ providedIn: 'root' })
 export class StoryService {
+  private readonly api = inject(ChatApi);
   private readonly _messages = signal<readonly ChatMessage[]>([]);
   private readonly _times = signal<readonly string[]>([]);
   private readonly _typing = signal(false);
   private readonly _draft = signal('');
   private readonly _invited = signal(false);
   private readonly _started = signal(false);
+  private readonly _live = signal(false);
+  private readonly _typingEnabled = signal(false);
+  private readonly _liveDone = signal(false);
+  private readonly _pending = signal(false);
   private readonly position = signal(0);
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private token = 0;
+  private openerDone = false;
+  private studentIndex = 0;
+  private replies = 0;
 
   readonly messages = this._messages.asReadonly();
   readonly times = this._times.asReadonly();
@@ -65,12 +110,42 @@ export class StoryService {
   readonly draft = this._draft.asReadonly();
   readonly invited = this._invited.asReadonly();
   readonly started = this._started.asReadonly();
-  readonly ended = computed(() => this.position() >= SCRIPT.length);
+  readonly live = this._live.asReadonly();
+  readonly typingEnabled = this._typingEnabled.asReadonly();
+  readonly ended = computed(() => this.position() >= SCRIPT.length || this._liveDone());
+  readonly canSend = computed(
+    () => this._typingEnabled() && !this._pending() && this._draft().trim() !== '' && this.aiTurns() < MAX_AI_TURNS,
+  );
+
+  private readonly aiTurns = computed(() => this._messages().filter((m) => m.from === 'ai').length);
 
   start(): void {
     if (this._started() || this.ended()) return;
     this._started.set(true);
+    void this.refreshMode();
     this.scheduleNext();
+  }
+
+  checkMode(): void {
+    void this.refreshMode();
+  }
+
+  enableTyping(): void {
+    if (!this._live() || !this._started()) return;
+    this.clearTimer();
+    this._typingEnabled.set(true);
+    this._draft.set('');
+  }
+
+  setDraft(text: string): void {
+    if (this._typingEnabled()) this._draft.set(text.slice(0, MAX_TYPED_CHARS));
+  }
+
+  sendTyped(): void {
+    if (!this.canSend()) return;
+    const text = this._draft().trim();
+    this._draft.set('');
+    void this.say(text);
   }
 
   decline(): void {
@@ -83,13 +158,17 @@ export class StoryService {
   }
 
   finish(summary: ExerciseSummary | null): void {
-    this.append({ from: 'ai', text: resultMessage(summary) });
     this._invited.set(false);
+    if (!this._live()) {
+      this.append({ from: 'ai', text: resultMessage(summary) });
+      return;
+    }
+    void this.finishLive(summary);
   }
 
   reset(): void {
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = null;
+    this.token += 1;
+    this.clearTimer();
     this.position.set(0);
     this._started.set(false);
     this._messages.set([]);
@@ -97,6 +176,24 @@ export class StoryService {
     this._typing.set(false);
     this._draft.set('');
     this._invited.set(false);
+    this._live.set(false);
+    this._typingEnabled.set(false);
+    this._liveDone.set(false);
+    this._pending.set(false);
+    this.openerDone = false;
+    this.studentIndex = 0;
+    this.replies = 0;
+  }
+
+  private async refreshMode(): Promise<void> {
+    const token = this.token;
+    const live = await this.api.status();
+    if (token === this.token && !this.openerDone) this._live.set(live);
+  }
+
+  private clearTimer(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
   }
 
   private scheduleNext(): void {
@@ -109,6 +206,13 @@ export class StoryService {
       this._typing.set(false);
       this._draft.set('');
       this.commit(line);
+      if (this.position() === 1) {
+        this.openerDone = true;
+        if (this._live()) {
+          this.nextStudentLine();
+          return;
+        }
+      }
       if (!this.ended()) this.scheduleNext();
     }, STEP_MS);
   }
@@ -117,6 +221,88 @@ export class StoryService {
     this.append(line);
     this.position.update((n) => n + 1);
     if (this.ended()) this._invited.set(true);
+  }
+
+  private nextStudentLine(): void {
+    const line = STUDENT_LINES[this.studentIndex];
+    if (line === undefined) {
+      this.endLive();
+      return;
+    }
+    this.studentIndex += 1;
+    this._draft.set(line);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this._draft.set('');
+      void this.say(line);
+    }, STEP_MS);
+  }
+
+  private async say(text: string): Promise<void> {
+    const token = this.token;
+    this.append({ from: 'user', text });
+    if (isCrisis(text)) {
+      this.clearTimer();
+      this._typingEnabled.set(this._live());
+      this.append({ from: 'ai', text: CRISIS_REPLY });
+      return;
+    }
+    this._typing.set(true);
+    this._pending.set(true);
+    const answer = await this.api.reply(this.apiMessages());
+    if (token !== this.token) return;
+    this._pending.set(false);
+    this._typing.set(false);
+    this.land(answer);
+  }
+
+  private land(answer: ChatReply | null): void {
+    this.replies += 1;
+    const fallback = FALLBACK_REPLIES[Math.min(this.replies, FALLBACK_REPLIES.length) - 1] ?? '';
+    const leadsIntoPause = answer === null && this.replies >= FALLBACK_REPLIES.length;
+    this.append({ from: 'ai', text: answer?.reply ?? fallback });
+    const turnsUsed = this.aiTurns() >= MAX_AI_TURNS;
+    if (answer?.offerBreathing === true || leadsIntoPause || this.replies >= LIVE_REPLIES_BEFORE_INVITE || turnsUsed) {
+      this.endLive();
+      return;
+    }
+    if (!this._typingEnabled()) {
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        this.nextStudentLine();
+      }, REPLY_GAP_MS);
+    }
+  }
+
+  private endLive(): void {
+    this.clearTimer();
+    if (!this._typingEnabled()) this._draft.set('');
+    this._liveDone.set(true);
+    this._invited.set(true);
+  }
+
+  private async finishLive(summary: ExerciseSummary | null): Promise<void> {
+    const token = this.token;
+    const values: ChatValues = {
+      hrStart: finiteOrNull(summary?.hrStart),
+      hrEnd: finiteOrNull(summary?.hrEnd),
+      rrMean: finiteOrNull(summary?.rrMean),
+    };
+    this._typing.set(true);
+    const answer = await this.api.result(values);
+    if (token !== this.token) return;
+    this._typing.set(false);
+    const usable = answer !== null && usesOnlyAllowedNumbers(answer.reply, values);
+    this.append({ from: 'ai', text: usable ? answer.reply : resultMessage(summary) });
+  }
+
+  private apiMessages(): ApiMessage[] {
+    return this._messages()
+      .slice(-MAX_API_MESSAGES)
+      .map((m) => ({
+        role: m.from === 'ai' ? ('assistant' as const) : ('user' as const),
+        content: m.text.slice(0, MAX_TYPED_CHARS),
+      }));
   }
 
   private append(line: ChatMessage): void {
