@@ -493,6 +493,36 @@ describe('createVitals', () => {
     expect(t.vitals.summary()).toBeNull();
   });
 
+  it('loads nothing until start: no worker, no camera, no asset request', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const t = setup();
+
+    expect(t.workers).toHaveLength(0);
+    expect(t.getUserMedia).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(t.states).toEqual([]);
+    expect(t.vitals.summary()).toBeNull();
+  });
+
+  it('exposes the frozen v1 surface and nothing else', () => {
+    const t = setup();
+    expect(Object.keys(t.vitals).sort()).toEqual(['on', 'start', 'stop', 'summary']);
+  });
+
+  it('reports the method the engine used in the summary', async () => {
+    const t = setup();
+    const started = t.vitals.start({ video: t.video.asElement() });
+    await flush();
+    t.worker().send({ type: 'ready' });
+    await started;
+
+    t.worker().send({ type: 'estimate', estimate: { ...valid(72, 0.8), method: 'chrom' } });
+    t.vitals.stop();
+
+    expect(t.vitals.summary()?.method).toBe('chrom');
+  });
+
   it('stops on pagehide', async () => {
     const stream = new FakeStream();
     const t = await running(() => Promise.resolve(stream));

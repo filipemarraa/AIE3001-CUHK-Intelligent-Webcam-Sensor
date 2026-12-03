@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "vitals-web": "0.1.0"
+    "vitals-web": "1.0.0"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

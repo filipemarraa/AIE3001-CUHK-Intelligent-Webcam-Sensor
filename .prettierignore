@@ -4,6 +4,7 @@ docs/
 README.md
 package-lock.json
 dist/
+.release-build/
 coverage/
 engine/
 .angular/

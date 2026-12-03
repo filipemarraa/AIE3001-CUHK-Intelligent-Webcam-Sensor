@@ -14,6 +14,10 @@ The course policy allows AI tools with explicit acknowledgement. This file is th
 - Every change is read and understood by a team member before it is merged. Any part of the code can be explained by its author without the tool.
 - AI review findings are verified before they are accepted.
 
+## Use in a product
+
+The module is licensed under Apache-2.0 (see `LICENSE` and `NOTICE`) and is also consumed by a product of the authors' company. The coursework deliverable stays independent: integration code lives only in the product repository, and the module has no dependency on it.
+
 ## What is never sent to an AI tool
 
 - Video, images or audio of any person.

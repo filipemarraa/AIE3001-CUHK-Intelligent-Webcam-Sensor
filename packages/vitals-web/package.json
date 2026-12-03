@@ -1,6 +1,7 @@
 {
   "name": "vitals-web",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -20,8 +21,9 @@
   "scripts": {
     "build:wasm": "../../scripts/build-wasm.sh",
     "assets": "../../scripts/fetch-assets.sh",
-    "pretest": "npm run build:wasm",
-    "build": "tsc -p tsconfig.build.json",
+    "pretest": "npm run build:wasm && npm run build",
+    "build": "../../scripts/build-bundle.sh",
+    "release": "../../scripts/build-release.sh",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src"

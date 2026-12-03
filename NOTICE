@@ -1,0 +1,15 @@
+Intelligent Webcam Sensor
+Copyright 2026 os autores do projeto
+
+Autores:
+  Tiago de Jesus Chehab
+  Vinicius Borges de Alencar
+  Filipe Jacobson Marra
+
+Este produto inclui software desenvolvido para o curso AIE 3001 (AI and
+Human-Computer Interaction) da The Chinese University of Hong Kong, Shenzhen.
+
+Componentes de terceiros distribuídos com o módulo (modelos e runtime do
+MediaPipe, em packages/vitals-web/assets/mediapipe) mantêm suas próprias
+licenças. O wasm_exec.js vem da distribuição do Go e segue a licença BSD do
+Go, copiada no release como assets/wasm_exec.LICENSE.
