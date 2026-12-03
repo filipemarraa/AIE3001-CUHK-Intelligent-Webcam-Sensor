@@ -154,6 +154,14 @@ The invite to breathe does not claim a measurement before the exercise. The midt
 
 Outside `?story=1` the exhibition flow is unchanged. The "Face found" badge shows in both modes, since it reports what the module sees, not part of the script.
 
+## 26. Live AI replies behind a local proxy, with the script as fallback
+
+The scripted chat of decision 25 answers nothing, so a visitor who types or a presenter who deviates meets a dead end, and a pre-written reply cannot decide when a breathing pause fits. In `?story=1` the student's lines stay written in advance, but the AI's replies now come from a language model, and the model itself decides when to offer the pause (`offer_breathing`), with the invite forced after the third reply.
+
+The browser never sees the key. `serve.mjs` routes `/api/chat` to `chat-proxy.mjs`, which reads `OPENROUTER_API_KEY` from the environment, owns the system prompts, validates every request (at most 16 KB, 16 messages, 500 characters) and calls OpenRouter with one pinned model and provider, zero data retention and no data collection. The CSP stays exactly the same (`connect-src 'self'`), because the page only talks to its own origin. Only typed chat text and the three measured numbers leave the machine, never camera data.
+
+Trade-offs. The presentation must not depend on the network or the model, so every failure (no key, timeout of 8 s, invalid JSON, empty or over 60 words) falls back to the fixed script, and the chip "Scripted" or "Live AI" states which mode runs. A model can still say something wrong, so the closing reply is accepted only when every number in it is one of the measured values it was given. A self-harm term list is checked in the browser and on the server and answers a fixed message without calling the model; it is a minimal guard for a demo, not a safety system. The mode is decided when the opener lands: a status answer that arrives later leaves that run scripted. A guest can type through a small "Type your own" control, in live mode only. The price is one runtime dependency on a third-party model for the presentation, which `docs/ai-use.md` states.
+
 ## Pending
 
 - Decision pending: license for the repository (all authors must agree).

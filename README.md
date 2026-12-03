@@ -127,13 +127,30 @@ Notes on the setup:
 
 ## Presentation mode (`?story=1`)
 
-For the final presentation, `?story=1` opens a chat screen before the demo. The camera, the measurements and every number are real. The conversation is a scripted sample of the product's chat, written from its real chat guidelines and tested with students; the badge "Tested with students" says so. Nothing in it is answered live.
+For the final presentation, `?story=1` opens a chat screen before the demo. The camera, the measurements and every number are real. The student's lines are written in advance, from the product's real chat guidelines and tested with students (the badge "Tested with students" says so). The AI's replies are live when the server has an OpenRouter key, and scripted otherwise; a chip next to the badge says which ("Live AI" or "Scripted").
 
-The chat opens empty with a "Start conversation" button. Pressing it (or Enter on the focused button) plays a short exchange with a stressed university student, one message every 2 seconds: the typing indicator shows before the AI lines, and the student's lines appear in the input before they are sent. When the last message lands, the chat invites a breathing pause.
+The chat opens empty with a "Start conversation" button. Pressing it (or Enter on the focused button) plays a short exchange with a stressed university student: the typing indicator shows before the AI lines, and the student's lines appear in the input before they are sent. When the exchange ends, the chat invites a breathing pause.
+
+### Live AI replies
+
+Start the server with the key in the environment of the shell that runs it:
+
+```sh
+npm run build --workspace apps/demo
+OPENROUTER_API_KEY=... node apps/demo/serve.mjs
+```
+
+- The key stays in the server process (`apps/demo/chat-proxy.mjs`). It is never in the browser bundle, never in the repository and never logged. Without it, `GET /api/chat` answers `{"live": false}` and the chat plays the fixed script.
+- The model is `meta-llama/llama-4-maverick`, pinned to one provider with zero data retention and no data collection (`provider: {only: ["parasail"], zdr: true, data_collection: "deny"}`).
+- Only the chat text is sent: the last 16 messages, 500 characters each, and, after the exercise, the three measured numbers (start and end heart rate, mean breathing rate). Never camera data, images, or anything else. The system prompts live on the server; the browser cannot inject one.
+- The AI decides when to offer the breathing pause. If it has not offered it by the third reply, the invite shows anyway.
+- Every failure (no key, network, timeout of 8 s, a reply that is not valid JSON, empty or over 60 words) falls back to the fixed script, so the presentation never depends on the network or the model. After the exercise, the closing reply is accepted only if every number in it is one of the measured values it was given; otherwise the fixed message is used.
+- A small "Type your own" button under the input lets a guest type instead of the scripted student lines (live mode only).
+- A short English self-harm term list (kill myself, suicide, end my life, self-harm, hurt myself, want to die, cut myself) is checked in the browser and again on the server. A match never reaches the model: the reply is fixed and points to a local crisis line or someone the person trusts.
 
 The flow: chat, then "Start breathing", consent, calibration, the breathing exercise and the summary. "Back to chat" returns to the conversation, where the closing message quotes only the values the exercise measured, or says no steady reading was obtained. Exit on the chat restarts the conversation.
 
-To rehearse without a camera, use `?story=1&mock=1`: the simulated module drives the same flow and the banner says the numbers are not yours. Without `?story=1` the demo is unchanged.
+To rehearse without a camera, use `?story=1&mock=1`: the simulated module drives the same flow and the banner says the numbers are not yours. Without `?story=1` the demo is unchanged. With `ng serve`, `apps/demo/proxy.conf.json` forwards `/api` to the server on port 4300.
 
 ## Using the module
 
