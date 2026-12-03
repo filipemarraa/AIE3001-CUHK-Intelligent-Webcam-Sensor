@@ -100,7 +100,8 @@ function withoutEarlierCrisis(messages) {
     const m = messages[i];
     const isLast = i === messages.length - 1;
     if (!isLast && m.role === 'user' && CRISIS_TERMS.test(m.content)) {
-      if (messages[i + 1]?.role === 'assistant') i += 1;
+      const next = messages[i + 1];
+      if (next?.role === 'assistant' && next.content === CRISIS_REPLY) i += 1;
       continue;
     }
     kept.push(m);

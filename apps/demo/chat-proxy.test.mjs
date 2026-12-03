@@ -211,6 +211,24 @@ describe('with a key', () => {
     ]);
   });
 
+  it('keeps an assistant reply after an earlier crisis message when it is not the fixed reply', async () => {
+    const { fetch, calls } = upstream(reply());
+    const url = await listen({ apiKey: KEY, fetch });
+    const body = {
+      kind: 'chat',
+      messages: [
+        { role: 'user', content: 'I want to die' },
+        { role: 'assistant', content: 'What support do you have?' },
+        { role: 'user', content: 'I spoke to my friend' },
+      ],
+    };
+    expect((await post(url, body)).status).toBe(200);
+    expect(calls[0].body.messages.slice(1)).toEqual([
+      { role: 'assistant', content: 'What support do you have?' },
+      { role: 'user', content: 'I spoke to my friend' },
+    ]);
+  });
+
   it('does not treat assistant text as a crisis', async () => {
     const { fetch, calls } = upstream(reply());
     const url = await listen({ apiKey: KEY, fetch });
