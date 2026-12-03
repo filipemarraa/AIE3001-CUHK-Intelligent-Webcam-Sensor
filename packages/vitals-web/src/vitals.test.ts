@@ -450,7 +450,7 @@ describe('createVitals', () => {
         message: 'worker did not become ready',
       });
 
-      await vi.advanceTimersByTimeAsync(29_999);
+      await vi.advanceTimersByTimeAsync(119_999);
       expect(t.states).toEqual(['starting']);
       await vi.advanceTimersByTimeAsync(1);
 
@@ -475,6 +475,22 @@ describe('createVitals', () => {
       await vi.advanceTimersByTimeAsync(60_000);
       expect(t.errors).toEqual([]);
       expect(t.states).toEqual(['starting', 'calibrating']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('accepts a worker that becomes ready after a slow 30 s asset download', async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup();
+      const started = t.vitals.start({ video: t.video.asElement() });
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(t.states).toEqual(['starting']);
+      t.worker().send({ type: 'ready' });
+      await started;
+      expect(t.states).toEqual(['starting', 'calibrating']);
+      expect(t.errors).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
