@@ -43,7 +43,8 @@ export function isCrisis(text: string): boolean {
 const DECLINE_TEXT = "That's okay. I'm here whenever you want to try.";
 const NUMBER_WORDS =
   /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b/i;
-const SIGNED_NUMBER = /[-+\u2212]\d/;
+const SIGNED_NUMBER = /[-+\u2212]\.?\d/;
+const UNVERIFIABLE_NUMBER = /(?:^|[^\d])\.\d|\d[eE][-+]?\d/;
 
 const NO_READING_TEXT = "I couldn't get a steady reading this time, but the pause still counts. How do you feel now?";
 
@@ -55,18 +56,25 @@ function finiteOrNull(value: number | null | undefined): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function allowedNumbers(values: ChatValues): number[] {
-  const allowed: string[] = [];
-  if (values.hrStart !== null) allowed.push(heartRateText(values.hrStart));
-  if (values.hrEnd !== null) allowed.push(heartRateText(values.hrEnd));
-  if (values.rrMean !== null) allowed.push(breathingRateText(values.rrMean));
-  return allowed.map(Number);
+function normalizedNumber(text: string): string {
+  const [whole = '', fraction = ''] = text.split('.');
+  const integer = whole.replace(/^0+(?=\d)/, '');
+  const decimals = fraction.replace(/0+$/, '');
+  return decimals === '' ? integer : `${integer}.${decimals}`;
+}
+
+function allowedNumbers(values: ChatValues): Set<string> {
+  const allowed = new Set<string>();
+  if (values.hrStart !== null) allowed.add(normalizedNumber(heartRateText(values.hrStart)));
+  if (values.hrEnd !== null) allowed.add(normalizedNumber(heartRateText(values.hrEnd)));
+  if (values.rrMean !== null) allowed.add(normalizedNumber(breathingRateText(values.rrMean)));
+  return allowed;
 }
 
 function usesOnlyAllowedNumbers(text: string, values: ChatValues): boolean {
-  if (SIGNED_NUMBER.test(text) || NUMBER_WORDS.test(text)) return false;
+  if (SIGNED_NUMBER.test(text) || UNVERIFIABLE_NUMBER.test(text) || NUMBER_WORDS.test(text)) return false;
   const allowed = allowedNumbers(values);
-  return (text.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => allowed.includes(Number(n)));
+  return (text.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => allowed.has(normalizedNumber(n)));
 }
 
 export function resultMessage(summary: ExerciseSummary | null): string {

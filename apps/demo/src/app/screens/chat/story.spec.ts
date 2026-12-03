@@ -594,6 +594,10 @@ describe('StoryService live mode', () => {
       ['a capitalised number word', 'Twenty seconds in, you looked calmer.'],
       ['"hundred"', 'A hundred small breaths.'],
       ['a unicode minus', 'Heart rate \u221274 at the end.'],
+      ['a decimal without its leading zero', 'Breathing at .6 now.'],
+      ['a signed decimal without its leading zero', 'Breathing at -.6 now.'],
+      ['scientific notation', 'Breathing at 6e6 now.'],
+      ['a long decimal that only rounds to a sent value', 'Breathing at 6.0000000000000001 now.'],
     ])('rejects a reply with %s', async (_name, text) => {
       api.resultReply = ok(text);
       story.start();
