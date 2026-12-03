@@ -19,7 +19,9 @@ export interface VitalsDeps {
   lockExposure?: (track: MediaStreamTrack) => Promise<boolean>;
 }
 
-const READY_TIMEOUT_MS = 30_000;
+// The self-hosted vision models and WASM runtime are large; a slow connection can
+// take longer than 30 s even though the worker is still making progress.
+const READY_TIMEOUT_MS = 120_000;
 
 type HandlerSets = { [K in keyof VitalsEvents]: Set<(payload: VitalsEvents[K]) => void> };
 
