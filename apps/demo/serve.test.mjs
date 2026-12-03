@@ -142,7 +142,7 @@ describe('serve.mjs', () => {
     expect(res.status).toBe(200);
     expect(JSON.parse(res.body)).toEqual({ live: false });
     expect(res.headers['content-security-policy']).toBe(EXACT_CSP);
-    expect((await get('/api/chat', 'POST')).status).toBe(400);
+    expect((await get('/api/chat', 'POST')).status).toBe(415);
     expect((await get('/api/chat', 'PUT')).status).toBe(405);
     expect((await get('/api/other', 'POST')).status).toBe(405);
   });

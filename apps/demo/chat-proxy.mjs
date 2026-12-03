@@ -10,6 +10,8 @@ const UPSTREAM_TIMEOUT_MS = 8000;
 export const CRISIS_REPLY =
   "I'm really glad you told me. You deserve support right now. Please reach out to a local crisis line or someone you trust.";
 
+const LOOPBACK_ORIGIN = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/;
+
 const CRISIS_TERMS = /kill myself|suicid|end my life|self[- ]?harm|hurt myself|want to die|cut myself/i;
 
 export const SYSTEM_PROMPT = `You are a warm, casual companion in a student wellbeing app. Talk like a close friend who truly gets it.
@@ -146,6 +148,15 @@ export function createChatHandler(options = {}) {
       res.end('Method Not Allowed');
       return;
     }
+    const origin = req.headers.origin;
+    if (origin !== undefined && !LOOPBACK_ORIGIN.test(origin)) {
+      json(res, 403, { error: 'Forbidden origin' });
+      return;
+    }
+    if (!/^application\/json\s*(?:;|$)/i.test(req.headers['content-type'] ?? '')) {
+      json(res, 415, { error: 'Send application/json' });
+      return;
+    }
     const raw = await readBody(req);
     let body;
     try {
@@ -165,7 +176,8 @@ export function createChatHandler(options = {}) {
         json(res, 400, { error: 'Invalid messages' });
         return;
       }
-      if (body.messages.some((m) => m.role === 'user' && CRISIS_TERMS.test(m.content))) {
+      const latestUser = body.messages.findLast((m) => m.role === 'user');
+      if (latestUser !== undefined && CRISIS_TERMS.test(latestUser.content)) {
         json(res, 200, { reply: CRISIS_REPLY, offer_breathing: false });
         return;
       }

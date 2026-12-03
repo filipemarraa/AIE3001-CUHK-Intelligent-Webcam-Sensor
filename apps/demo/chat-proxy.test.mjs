@@ -177,6 +177,15 @@ describe('with a key', () => {
     );
   });
 
+  it('applies the crisis rule to the latest user message only', async () => {
+    const { fetch, calls } = upstream(reply());
+    const url = await listen({ apiKey: KEY, fetch });
+    const res = await post(url, chat('I want to die', CRISIS_REPLY, 'ok, I am calmer now'));
+    expect(res.status).toBe(200);
+    expect((await res.json()).reply).not.toBe(CRISIS_REPLY);
+    expect(calls).toHaveLength(1);
+  });
+
   it('does not treat assistant text as a crisis', async () => {
     const { fetch, calls } = upstream(reply());
     const url = await listen({ apiKey: KEY, fetch });
@@ -189,6 +198,54 @@ describe('with a key', () => {
     };
     expect((await post(url, body)).status).toBe(200);
     expect(calls).toHaveLength(1);
+  });
+
+  describe('cross-origin protection', () => {
+    const raw = (url, headers, body = chat('hi')) =>
+      globalThis.fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+
+    it('answers 415 for a body that is not declared as JSON', async () => {
+      const { fetch, calls } = upstream(reply());
+      const url = await listen({ apiKey: KEY, fetch });
+      expect((await raw(url, { 'Content-Type': 'text/plain' })).status).toBe(415);
+      expect((await raw(url, {})).status).toBe(415);
+      expect(calls).toHaveLength(0);
+    });
+
+    it('accepts application/json with a charset', async () => {
+      const url = await listen({ apiKey: KEY, fetch: upstream(reply()).fetch });
+      expect((await raw(url, { 'Content-Type': 'application/json; charset=utf-8' })).status).toBe(200);
+    });
+
+    it.each([
+      'http://evil.example',
+      'https://127.0.0.1:4300',
+      'http://127.0.0.1.evil.example',
+      'http://localhost.evil.example:4300',
+      'null',
+    ])('answers 403 for the origin %s', async (origin) => {
+      const { fetch, calls } = upstream(reply());
+      const url = await listen({ apiKey: KEY, fetch });
+      const res = await raw(url, { 'Content-Type': 'application/json', Origin: origin });
+      expect(res.status).toBe(403);
+      expect(calls).toHaveLength(0);
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    });
+
+    it.each(['http://127.0.0.1:4300', 'http://localhost:4200', 'http://localhost', 'http://127.0.0.1'])(
+      'accepts the loopback origin %s',
+      async (origin) => {
+        const url = await listen({ apiKey: KEY, fetch: upstream(reply()).fetch });
+        const res = await raw(url, { 'Content-Type': 'application/json', Origin: origin });
+        expect(res.status).toBe(200);
+        expect(res.headers.get('access-control-allow-origin')).toBeNull();
+      },
+    );
+
+    it('accepts a request without an Origin header', async () => {
+      const url = await listen({ apiKey: KEY, fetch: upstream(reply()).fetch });
+      expect((await post(url, chat('hi'))).status).toBe(200);
+    });
   });
 
   describe('limits', () => {
