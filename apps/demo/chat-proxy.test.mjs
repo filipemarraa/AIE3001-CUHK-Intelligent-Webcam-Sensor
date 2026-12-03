@@ -186,6 +186,31 @@ describe('with a key', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('never forwards an earlier crisis message or the fixed reply to the model', async () => {
+    const { fetch, calls } = upstream(reply());
+    const url = await listen({ apiKey: KEY, fetch });
+    const body = {
+      kind: 'chat',
+      messages: [
+        { role: 'user', content: 'hello' },
+        { role: 'assistant', content: 'Hi, how are you?' },
+        { role: 'user', content: 'I want to die' },
+        { role: 'assistant', content: CRISIS_REPLY },
+        { role: 'user', content: 'ok, I am calmer now' },
+      ],
+    };
+    expect((await post(url, body)).status).toBe(200);
+    const sent = calls[0].body.messages;
+    const text = JSON.stringify(sent);
+    expect(text).not.toContain('want to die');
+    expect(text).not.toContain(CRISIS_REPLY);
+    expect(sent.slice(1)).toEqual([
+      { role: 'user', content: 'hello' },
+      { role: 'assistant', content: 'Hi, how are you?' },
+      { role: 'user', content: 'ok, I am calmer now' },
+    ]);
+  });
+
   it('does not treat assistant text as a crisis', async () => {
     const { fetch, calls } = upstream(reply());
     const url = await listen({ apiKey: KEY, fetch });

@@ -94,6 +94,20 @@ export function resultPrompt({ hrStart, hrEnd, rrMean }) {
   return `The person just finished a 2-minute guided breathing pause. Measured values: ${measured}. Comment in under 30 words using only these numbers, without interpreting them medically. If no values are given, say no stable reading was captured and ask how they feel. JSON {"reply": string, "offer_breathing": false}.`;
 }
 
+function withoutEarlierCrisis(messages) {
+  const kept = [];
+  for (let i = 0; i < messages.length; i += 1) {
+    const m = messages[i];
+    const isLast = i === messages.length - 1;
+    if (!isLast && m.role === 'user' && CRISIS_TERMS.test(m.content)) {
+      if (messages[i + 1]?.role === 'assistant') i += 1;
+      continue;
+    }
+    kept.push(m);
+  }
+  return kept;
+}
+
 function parseModelReply(content) {
   if (typeof content !== 'string') return null;
   let parsed;
@@ -181,7 +195,7 @@ export function createChatHandler(options = {}) {
         json(res, 200, { reply: CRISIS_REPLY, offer_breathing: false });
         return;
       }
-      messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...body.messages];
+      messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...withoutEarlierCrisis(body.messages)];
     } else if (body.kind === 'result') {
       const values = parseValues(body.values);
       if (values === null) {
