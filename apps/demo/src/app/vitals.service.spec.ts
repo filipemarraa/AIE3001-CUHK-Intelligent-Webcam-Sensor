@@ -192,6 +192,35 @@ describe('VitalsService', () => {
     expect(service.summary()).toEqual(fake.summaryValue);
   });
 
+  describe('last heart rate', () => {
+    it('keeps the last heart rate that was shown, with its time', async () => {
+      await service.consentAndStart(video);
+      fake.emit('estimate', estimate({ tMs: 5000, hrBpm: 65, confidence: 'low' }));
+      fake.emit('estimate', estimate({ tMs: 6000, hrBpm: null, confidence: 'invalid', reason: 'low_light' }));
+      fake.emit('estimate', estimate({ tMs: 7000, hrBpm: 90, confidence: 'invalid', reason: 'weak_pulse' }));
+
+      expect(service.lastHeartRate()).toEqual({ bpm: 65, tMs: 5000 });
+    });
+
+    it('forgets it when the face leaves, so the next visitor never sees it', async () => {
+      await service.consentAndStart(video);
+      fake.emit('estimate', estimate({ tMs: 5000, hrBpm: 65 }));
+      fake.emit('estimate', estimate({ tMs: 6000, hrBpm: null, confidence: 'invalid', reason: 'no_face' }));
+      fake.emit('estimate', estimate({ tMs: 7000, hrBpm: null, confidence: 'invalid', reason: 'warming_up' }));
+
+      expect(service.lastHeartRate()).toBeNull();
+    });
+
+    it('forgets it when the session ends', async () => {
+      await service.consentAndStart(video);
+      fake.emit('estimate', estimate({ hrBpm: 65 }));
+
+      service.exit();
+
+      expect(service.lastHeartRate()).toBeNull();
+    });
+  });
+
   describe('exit', () => {
     const reachScreen: Record<string, () => Promise<void>> = {
       welcome: () => Promise.resolve(),

@@ -1,12 +1,13 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import type { BreathPhase, Confidence } from 'vitals-web';
+import type { BreathPhase, Confidence, Estimate } from 'vitals-web';
 import { FocusOnInit } from '../../focus-on-init';
 import { breathingRateText, heartRateText } from '../../format';
 import { instructionText } from '../../reason-text';
-import { EXERCISE_S, TARGET_RPM, VitalsService } from '../../vitals.service';
+import { EXERCISE_S, type HeartRateReading, TARGET_RPM, VitalsService } from '../../vitals.service';
 
 const INHALE_SHARE = 0.4;
 const TICK_MS = 250;
+export const HOLD_S = 30;
 
 export function guideLabel(elapsedS: number, periodS: number): 'Breathe in' | 'Breathe out' {
   return elapsedS % periodS < periodS * INHALE_SHARE ? 'Breathe in' : 'Breathe out';
@@ -27,6 +28,17 @@ export function readingStatus(confidence: Confidence | undefined): { text: strin
   if (confidence === 'high' || confidence === 'medium') return { text: 'Reading is stable', weak: false };
   if (confidence === 'low') return { text: 'Reading is uncertain', weak: true };
   return null;
+}
+
+// The last shown heart rate stays on screen with its age, so a lost reading does not look like a stalled system.
+export function heldHeartRate(
+  last: HeartRateReading | null,
+  current: Estimate | null,
+): { value: string; ageS: number } | null {
+  if (last === null || current === null) return null;
+  if (current.confidence !== 'invalid' && current.hrBpm !== null) return null;
+  const ageMs = current.tMs - last.tMs;
+  return ageMs > HOLD_S * 1000 ? null : { value: heartRateText(last.bpm), ageS: Math.round(ageMs / 1000) };
 }
 
 @Component({
@@ -63,6 +75,7 @@ export class Exercise {
   }
 
   protected readonly heartRate = computed(() => heartRateText(this.estimate()?.hrBpm));
+  protected readonly held = computed(() => heldHeartRate(this.vitals.lastHeartRate(), this.estimate()));
   protected readonly breathingRate = computed(() => breathingRateText(this.estimate()?.rrRpm));
 
   protected toggleNumbers(): void {

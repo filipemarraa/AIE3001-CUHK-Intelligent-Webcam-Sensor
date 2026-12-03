@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeVitals, estimate } from '../../testing/fake-vitals';
 import { EXERCISE_S, TARGET_RPM, VITALS_FACTORY, VitalsService } from '../../vitals.service';
-import { Exercise, guideLabel, readingStatus, timeLeftText } from './exercise';
+import { Exercise, HOLD_S, guideLabel, readingStatus, timeLeftText } from './exercise';
+
+const AFTER_HOLD_MS = 1000 + (HOLD_S + 1) * 1000;
 
 describe('Exercise', () => {
   let fake: FakeVitals;
@@ -54,19 +56,26 @@ describe('Exercise', () => {
     expect(text).toContain('Breathing: 6.0 breaths/min');
   });
 
-  it('shows a dash for a missing number', async () => {
-    fake.emit('estimate', estimate({ hrBpm: null, rrRpm: 6, confidence: 'low' }));
+  it('shows a dash for a missing number once the last reading is too old', async () => {
+    fake.emit('estimate', estimate({ tMs: AFTER_HOLD_MS, hrBpm: null, rrRpm: 6, confidence: 'low' }));
     service.showNumbers.set(true);
     await whenStable();
 
     expect(el.textContent.replace(/\s+/g, ' ')).toContain('Heart rate: — bpm');
   });
 
-  it('shows the reason instead of numbers when the confidence is invalid', async () => {
+  it('shows the reason instead of numbers when the confidence is invalid and the last reading is too old', async () => {
     service.showNumbers.set(true);
     fake.emit(
       'estimate',
-      estimate({ hrBpm: null, rrRpm: null, breathPhase: null, confidence: 'invalid', reason: 'too_much_motion' }),
+      estimate({
+        tMs: AFTER_HOLD_MS,
+        hrBpm: null,
+        rrRpm: null,
+        breathPhase: null,
+        confidence: 'invalid',
+        reason: 'too_much_motion',
+      }),
     );
     await whenStable();
 
@@ -79,7 +88,14 @@ describe('Exercise', () => {
     service.showNumbers.set(true);
     fake.emit(
       'estimate',
-      estimate({ hrBpm: null, rrRpm: 10, breathPhase: 'out', confidence: 'invalid', reason: 'weak_pulse' }),
+      estimate({
+        tMs: AFTER_HOLD_MS,
+        hrBpm: null,
+        rrRpm: 10,
+        breathPhase: 'out',
+        confidence: 'invalid',
+        reason: 'weak_pulse',
+      }),
     );
     await whenStable();
 
@@ -89,6 +105,61 @@ describe('Exercise', () => {
     expect(text).toContain('Breathing: 10.0 breaths/min');
     expect(text).not.toMatch(/bpm/);
     expect(el.querySelector('.metrics.faded')).toBeNull();
+  });
+
+  it('holds the last heart rate with its age when the reading is lost', async () => {
+    service.showNumbers.set(true);
+    fake.emit(
+      'estimate',
+      estimate({ tMs: 7000, hrBpm: null, rrRpm: null, breathPhase: null, confidence: 'invalid', reason: 'low_light' }),
+    );
+    await whenStable();
+
+    const text = el.textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('More light, please');
+    expect(text).toContain('Heart rate: 66 bpm last reading 6 s ago');
+    expect(text).toContain('Breathing: — —');
+    expect(el.querySelector('.metrics.faded')).toBeNull();
+    expect(el.querySelector('.metric-value:not(.faded)')?.textContent.trim()).toBe('66');
+  });
+
+  it('holds the last heart rate while the pulse is weak and the breathing is still read', async () => {
+    service.showNumbers.set(true);
+    fake.emit('estimate', estimate({ tMs: 3000, hrBpm: null, rrRpm: 10, confidence: 'invalid', reason: 'weak_pulse' }));
+    await whenStable();
+
+    const text = el.textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('Heart rate: 66 bpm last reading 2 s ago');
+    expect(text).toContain('Breathing: 10.0 breaths/min');
+  });
+
+  it(`drops the held heart rate ${String(HOLD_S)} s after the last reading`, async () => {
+    service.showNumbers.set(true);
+    const lost = { hrBpm: null, rrRpm: 6, confidence: 'low' as const };
+    fake.emit('estimate', estimate({ ...lost, tMs: 1000 + HOLD_S * 1000 }));
+    await whenStable();
+    expect(el.textContent.replace(/\s+/g, ' ')).toContain(`last reading ${String(HOLD_S)} s ago`);
+
+    fake.emit('estimate', estimate({ ...lost, tMs: 1000 + HOLD_S * 1000 + 400 }));
+    await whenStable();
+    expect(el.textContent).not.toContain('last reading');
+
+    fake.emit('estimate', estimate({ ...lost, tMs: AFTER_HOLD_MS }));
+    await whenStable();
+    expect(el.textContent).not.toContain('last reading');
+    expect(el.textContent.replace(/\s+/g, ' ')).toContain('Heart rate: — bpm');
+  });
+
+  it('shows the live heart rate again once the reading comes back', async () => {
+    service.showNumbers.set(true);
+    fake.emit('estimate', estimate({ tMs: 3000, hrBpm: null, confidence: 'invalid', reason: 'low_light' }));
+    await whenStable();
+    fake.emit('estimate', estimate({ tMs: 4000, hrBpm: 70 }));
+    await whenStable();
+
+    const text = el.textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('Heart rate: 70 bpm');
+    expect(text).not.toContain('last reading');
   });
 
   it('sets the breathing circle period from the target rhythm', () => {

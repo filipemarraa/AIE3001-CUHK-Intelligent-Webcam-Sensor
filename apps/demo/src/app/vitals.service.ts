@@ -35,6 +35,11 @@ export function createDefaultVitals(search: string): Vitals {
   );
 }
 
+export interface HeartRateReading {
+  bpm: number;
+  tMs: number;
+}
+
 export const VITALS_FACTORY = new InjectionToken<() => Vitals>('VITALS_FACTORY', {
   providedIn: 'root',
   factory: () => () => createDefaultVitals(location.search),
@@ -60,6 +65,7 @@ export class VitalsService {
   private readonly estimateState = signal<Estimate | null>(null);
   private readonly diagnosticsState = signal<Diagnostics | null>(null);
   private readonly summaryState = signal<ExerciseSummary | null>(null);
+  private readonly lastHeartRateState = signal<HeartRateReading | null>(null);
   private readonly cameraOnState = signal(false);
   private readonly errorState = signal<VitalsError | null>(null);
   private readonly errorMidSessionState = signal(false);
@@ -70,6 +76,7 @@ export class VitalsService {
   readonly estimate = this.estimateState.asReadonly();
   readonly diagnostics = this.diagnosticsState.asReadonly();
   readonly summary = this.summaryState.asReadonly();
+  readonly lastHeartRate = this.lastHeartRateState.asReadonly();
   readonly cameraOn = this.cameraOnState.asReadonly();
   readonly error = this.errorState.asReadonly();
   // True when the error ended a measuring session rather than its start (the text and the remedy differ).
@@ -162,6 +169,8 @@ export class VitalsService {
   private onEstimate(e: Estimate): void {
     if (!this.measuring()) return;
     this.estimateState.set(e);
+    if (e.reason === 'no_face') this.lastHeartRateState.set(null);
+    else if (e.confidence !== 'invalid' && e.hrBpm !== null) this.lastHeartRateState.set({ bpm: e.hrBpm, tMs: e.tMs });
     this.noFaceRun = e.reason === 'no_face' ? this.noFaceRun + 1 : 0;
     if (this.noFaceRun >= NO_FACE_ESTIMATES) {
       this.exit();
@@ -203,5 +212,6 @@ export class VitalsService {
     this.estimateState.set(null);
     this.diagnosticsState.set(null);
     this.summaryState.set(null);
+    this.lastHeartRateState.set(null);
   }
 }
