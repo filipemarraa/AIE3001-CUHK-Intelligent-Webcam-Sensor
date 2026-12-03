@@ -55,18 +55,18 @@ function finiteOrNull(value: number | null | undefined): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function allowedNumbers(values: ChatValues): Set<string> {
-  const allowed = new Set<string>();
-  if (values.hrStart !== null) allowed.add(heartRateText(values.hrStart));
-  if (values.hrEnd !== null) allowed.add(heartRateText(values.hrEnd));
-  if (values.rrMean !== null) allowed.add(breathingRateText(values.rrMean));
-  return allowed;
+function allowedNumbers(values: ChatValues): number[] {
+  const allowed: string[] = [];
+  if (values.hrStart !== null) allowed.push(heartRateText(values.hrStart));
+  if (values.hrEnd !== null) allowed.push(heartRateText(values.hrEnd));
+  if (values.rrMean !== null) allowed.push(breathingRateText(values.rrMean));
+  return allowed.map(Number);
 }
 
 function usesOnlyAllowedNumbers(text: string, values: ChatValues): boolean {
   if (SIGNED_NUMBER.test(text) || NUMBER_WORDS.test(text)) return false;
   const allowed = allowedNumbers(values);
-  return (text.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => allowed.has(n));
+  return (text.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => allowed.includes(Number(n)));
 }
 
 export function resultMessage(summary: ExerciseSummary | null): string {

@@ -567,8 +567,19 @@ describe('StoryService live mode', () => {
       expect(story.messages().at(-1)?.text).toBe(resultMessage(FULL));
     });
 
+    it('accepts a number written without its trailing zero', async () => {
+      api.resultReply = ok('Your heart rate went from 82 to 74 bpm and you averaged 6 breaths per minute.');
+      story.start();
+      await advance(0);
+      story.finish(FULL);
+      await advance(0);
+      expect(story.messages().at(-1)?.text).toBe(
+        'Your heart rate went from 82 to 74 bpm and you averaged 6 breaths per minute.',
+      );
+    });
+
     it('rejects a reply that rounds a number differently', async () => {
-      api.resultReply = ok('Breathing at 6 breaths/min. Nice.');
+      api.resultReply = ok('Breathing at 6.1 breaths/min. Nice.');
       story.start();
       await advance(0);
       story.finish(FULL);
