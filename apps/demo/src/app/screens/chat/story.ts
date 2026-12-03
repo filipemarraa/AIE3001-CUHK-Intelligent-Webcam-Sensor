@@ -103,7 +103,7 @@ export class StoryService {
   private readonly _liveDone = signal(false);
   private readonly _pending = signal(false);
   private readonly _openerDone = signal(false);
-  private readonly _lastFromModel = signal(true);
+  private readonly _lastFromModel = signal(false);
   private readonly _inviteBlocked = signal(false);
   private readonly position = signal(0);
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -122,6 +122,7 @@ export class StoryService {
   readonly live = this._live.asReadonly();
   readonly typingEnabled = this._typingEnabled.asReadonly();
   readonly ended = computed(() => this.position() >= SCRIPT.length || this._liveDone());
+  readonly inCrisis = this._inviteBlocked.asReadonly();
   readonly liveSource = computed(() => this._live() && this._lastFromModel());
   readonly canTypeOwn = computed(() => this._live() && this._openerDone() && !this._typingEnabled());
   readonly canSend = computed(
@@ -194,7 +195,7 @@ export class StoryService {
     this._liveDone.set(false);
     this._pending.set(false);
     this._openerDone.set(false);
-    this._lastFromModel.set(true);
+    this._lastFromModel.set(false);
     this._inviteBlocked.set(false);
     this.excluded.clear();
     this.openerDone = false;

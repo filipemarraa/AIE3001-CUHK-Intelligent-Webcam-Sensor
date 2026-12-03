@@ -295,10 +295,14 @@ describe('Chat', () => {
 });
 
 describe('Chat mode', () => {
-  async function render(online: boolean): Promise<{ el: HTMLElement; fixture: ComponentFixture<Chat> }> {
+  async function render(
+    online: boolean,
+    answer: { reply: string; offer_breathing: boolean } | null = null,
+  ): Promise<{ el: HTMLElement; fixture: ComponentFixture<Chat> }> {
     const api = {
       status: () => Promise.resolve(online),
-      reply: () => Promise.resolve(null),
+      reply: () =>
+        Promise.resolve(answer === null ? null : { reply: answer.reply, offerBreathing: answer.offer_breathing }),
       result: () => Promise.resolve(null),
     };
     TestBed.configureTestingModule({
@@ -334,8 +338,19 @@ describe('Chat mode', () => {
     expect(el.querySelector('[data-testid="concept-badge"]')?.textContent.trim()).toBe('Tested with students');
   });
 
-  it('shows "Live AI" when the server is live', async () => {
+  it('shows "Scripted" while no AI message has been written by the model', async () => {
     const { el } = await render(true);
+    expect(chip(el)).toBe('Scripted');
+  });
+
+  it('shows "Live AI" once the model has replied', async () => {
+    const { el, fixture } = await render(true, { reply: 'A real reply. What else?', offer_breathing: false });
+    vi.useFakeTimers();
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => b.textContent.trim() === 'Start conversation')
+      ?.click();
+    await vi.advanceTimersByTimeAsync(STEP_MS * 2);
+    fixture.detectChanges();
     expect(chip(el)).toBe('Live AI');
   });
 
@@ -367,6 +382,33 @@ describe('Chat mode', () => {
     fixture.detectChanges();
     expect(send?.disabled).toBe(false);
   });
+
+  it.each([false, true])(
+    'shows no "Try the breathing pause" button and no focus on it after a crisis message (invite first: %s)',
+    async (inviteFirst) => {
+      const { el, fixture } = await render(true);
+      const story = TestBed.inject(StoryService);
+      vi.useFakeTimers();
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => b.textContent.trim() === 'Start conversation')
+        ?.click();
+      await vi.advanceTimersByTimeAsync(STEP_MS);
+      if (inviteFirst) {
+        await vi.advanceTimersByTimeAsync(STEP_MS * 10);
+        expect(story.invited()).toBe(true);
+      }
+      story.enableTyping();
+      story.setDraft('I want to die');
+      story.sendTyped();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      const labels = Array.from(el.querySelectorAll('button')).map((b) => b.textContent.trim());
+      expect(labels).not.toContain('Try the breathing pause');
+      expect(labels).not.toContain('Start breathing');
+      expect(el.textContent).toContain('local crisis line');
+      expect(document.activeElement?.textContent.trim()).not.toBe('Try the breathing pause');
+    },
+  );
 
   it('never offers "Type your own" in scripted mode', async () => {
     const { el, fixture } = await render(false);

@@ -451,6 +451,19 @@ describe('StoryService live mode', () => {
       expect(story.invited()).toBe(true);
     });
 
+    it('does not offer the pause again by itself, before or after the invite', async () => {
+      api.replies = [ok('Glad you said it. What is going on?')];
+      story.start();
+      await advance(STEP_MS);
+      story.enableTyping();
+      story.setDraft('I want to die');
+      story.sendTyped();
+      await advance(0);
+      expect(story.inCrisis()).toBe(true);
+      expect(story.invited()).toBe(false);
+      expect(story.ended() && !story.invited() && !story.inCrisis()).toBe(false);
+    });
+
     it('keeps the crisis message and its reply out of what the model gets next', async () => {
       await afterInvite();
       story.setDraft('I want to die');
@@ -479,9 +492,18 @@ describe('StoryService live mode', () => {
       expect(story.liveSource()).toBe(true);
     });
 
-    it('is live before the first reply and scripted after a crisis reply', async () => {
+    it('is scripted while the only AI message is the scripted opener, and before any AI message', async () => {
+      expect(story.liveSource()).toBe(false);
       story.start();
       await advance(STEP_MS);
+      expect(story.messages()).toEqual([first]);
+      expect(story.liveSource()).toBe(false);
+    });
+
+    it('is scripted after a crisis reply', async () => {
+      api.replies = [ok('A real reply. What else?')];
+      story.start();
+      await advance(STEP_MS * 2);
       expect(story.liveSource()).toBe(true);
       story.enableTyping();
       story.setDraft('I want to die');

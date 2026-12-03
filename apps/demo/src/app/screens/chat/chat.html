@@ -59,7 +59,7 @@
       </div>
     </div>
   }
-  @if (story.ended() && !story.invited()) {
+  @if (story.ended() && !story.invited() && !story.inCrisis()) {
     <button
       type="button"
       class="outline"
