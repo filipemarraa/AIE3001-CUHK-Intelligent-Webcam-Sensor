@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeVitals, estimate } from '../../testing/fake-vitals';
-import { CALIBRATION_MAX_S, VITALS_FACTORY, VitalsService } from '../../vitals.service';
+import { CALIBRATION_MAX_S, STORY, VITALS_FACTORY, VitalsService } from '../../vitals.service';
 import { Welcome } from './welcome';
 
 const NOT_MEDICAL = 'Not a medical device. These are wellness estimates for a breathing exercise, not a diagnosis.';
@@ -103,5 +103,47 @@ describe('Welcome', () => {
     const el = await render();
 
     expect(el.querySelector('[role="alert"]')?.textContent).toMatch(/camera/i);
+  });
+
+  describe('story mode', () => {
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: VITALS_FACTORY, useValue: () => fake },
+          { provide: STORY, useValue: true },
+        ],
+      });
+    });
+
+    it('offers "Back to chat", which returns to the chat', async () => {
+      const service = TestBed.inject(VitalsService);
+      service.openWelcome();
+      const el = await render();
+
+      const back = buttons(el).find((b) => b.textContent.trim() === 'Back to chat');
+      expect(back).toBeDefined();
+      back?.click();
+
+      expect(service.screen()).toBe('chat');
+    });
+
+    it('hides "Back to chat" while the camera starts', async () => {
+      fake.start.mockImplementationOnce(() => new Promise<void>(() => undefined));
+      const fixture = TestBed.createComponent(Welcome);
+      fixture.componentRef.setInput('video', video);
+      await fixture.whenStable();
+      const el = fixture.nativeElement as HTMLElement;
+
+      buttons(el)[0]?.click();
+      await fixture.whenStable();
+
+      expect(buttons(el).some((b) => b.textContent.trim() === 'Back to chat')).toBe(false);
+    });
+  });
+
+  it('has no "Back to chat" outside story mode', async () => {
+    const el = await render();
+    expect(buttons(el).some((b) => b.textContent.trim() === 'Back to chat')).toBe(false);
   });
 });

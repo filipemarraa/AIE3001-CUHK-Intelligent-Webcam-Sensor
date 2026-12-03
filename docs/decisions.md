@@ -146,6 +146,14 @@ A detector that throws on one frame (a GPU delegate hiccup) loses that frame onl
 
 Revisit the 5 bpm note with the error measured against the reference device (validation protocol).
 
+## 25. A scripted chat for the final presentation
+
+The final presentation needs the story of a stressed university student who cannot switch off at night, not only the exercise screen. `?story=1` adds a chat screen before the demo. The conversation is a scripted sample of the product's chat, written from its real chat guidelines and tested with students, and a badge reads "Tested with students"; nothing in it is answered live. It opens empty with a "Start conversation" button, so the presenter decides when it begins, and then plays five messages on its own, one every 2 seconds, so nobody has to click through the dialogue while talking; the invite to breathe follows the last one. The timer lives in the story service, so leaving and re-entering the chat does not restart or duplicate the playback. The camera, the calibration, the exercise and the numbers are the real module (or the simulation with `?mock=1`, which keeps its own banner).
+
+The invite to breathe does not claim a measurement before the exercise. The midterm video said "your breathing was faster than usual", which nothing had measured. After the summary, "Back to chat" shows a closing message that cites only measured, finite values (start and end heart rate, mean breathing rate); with none of them it says it could not get a steady reading.
+
+Outside `?story=1` the exhibition flow is unchanged. The "Face found" badge shows in both modes, since it reports what the module sees, not part of the script.
+
 ## Pending
 
 - Decision pending: license for the repository (all authors must agree).

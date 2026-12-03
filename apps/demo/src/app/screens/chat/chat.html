@@ -1,0 +1,97 @@
+<section class="chat" aria-labelledby="chat-title">
+  <header class="chat-header">
+    <span class="chat-mark" aria-hidden="true">
+      <img src="desabafaai-mark.png" alt="" width="27" height="24" />
+    </span>
+    <div class="chat-heading">
+      <h1 id="chat-title" [appFocusOnInit]="story.started() && !story.ended()">
+        Conversation · Anonymous<span class="visually-hidden"> with DesabafaAI</span>
+      </h1>
+      <p class="chat-subtitle">AI emotional support</p>
+    </div>
+    <span class="chat-spacer" aria-hidden="true"></span>
+  </header>
+  <p class="concept-badge" data-testid="concept-badge">Tested with students</p>
+  @if (problem(); as text) {
+    <p class="error" role="alert">{{ text }}</p>
+  }
+  <div #log class="chat-log" role="log" tabindex="-1" aria-live="polite" aria-label="Conversation">
+    @for (message of story.messages(); track $index) {
+      <p
+        class="bubble"
+        [id]="'msg-' + $index"
+        [class.ai]="message.from === 'ai'"
+        [class.user]="message.from === 'user'"
+      >
+        <span class="bubble-from">{{ message.from === 'ai' ? 'DesabafaAI' : 'You' }}</span>
+        <span class="bubble-text">{{ message.text }}</span>
+        <time class="bubble-time" aria-hidden="true">{{ story.times()[$index] }}</time>
+      </p>
+    }
+    @if (story.typing()) {
+      <p class="bubble ai typing" data-testid="typing">
+        <span class="visually-hidden">DesabafaAI is typing</span>
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+      </p>
+    }
+  </div>
+  @if (story.invited()) {
+    <div class="invite" data-testid="invite">
+      <p id="chat-invite-text">
+        A short breathing pause can help your body slow down. Want to try one, guided by your camera?
+      </p>
+      <div class="invite-actions">
+        <button
+          type="button"
+          class="primary"
+          appFocusOnInit
+          aria-describedby="chat-invite-text"
+          (click)="vitals.openWelcome()"
+        >
+          Start breathing
+        </button>
+        <button type="button" class="outline" (click)="story.decline()">Not now</button>
+      </div>
+    </div>
+  }
+  @if (story.ended() && !story.invited()) {
+    <button
+      type="button"
+      class="outline"
+      appFocusOnInit
+      [attr.aria-describedby]="lastMessageId()"
+      (click)="story.reinvite()"
+    >
+      Try the breathing pause
+    </button>
+  }
+  <div class="chat-compose">
+    <input
+      type="text"
+      class="chat-input"
+      readonly
+      aria-label="Message"
+      placeholder="Type how you feel…"
+      [value]="story.draft()"
+    />
+    @if (!story.started()) {
+      <button type="button" class="primary" appFocusOnInit (click)="start()">Start conversation</button>
+    }
+    <button type="button" class="send" aria-label="Send" disabled>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M22 2L11 13" />
+        <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+      </svg>
+      <span class="send-label">Send</span>
+    </button>
+  </div>
+  <p class="notice chat-disclaimer">AI support · not a substitute for a professional</p>
+</section>

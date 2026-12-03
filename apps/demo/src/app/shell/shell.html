@@ -1,9 +1,43 @@
-<header class="shell">
-  <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-  <p class="window-title">Camera breathing</p>
-  <p class="on-device">Runs on this device</p>
-  <p class="camera-indicator" data-testid="camera-indicator" [class.on]="cameraOn()" aria-live="polite">
-    {{ vitals.simulated ? 'Camera off (simulation)' : cameraOn() ? 'Camera on' : 'Camera off' }}
-  </p>
-  <button type="button" class="exit" (click)="vitals.exit()">Exit</button>
-</header>
+@if (vitals.story) {
+  <header class="shell shell-story">
+    <div class="shell-inner">
+      <p class="brand">
+        <img src="desabafaai-mark.png" alt="" width="41" height="36" />
+        <span class="brand-text">
+          <span class="brand-name">Desabafa AI</span>
+          <span class="brand-tag">Emotional support network</span>
+        </span>
+      </p>
+      <p class="on-device">Runs on this device</p>
+      <p class="camera-indicator" data-testid="camera-indicator" [class.on]="cameraOn()" aria-live="polite">
+        {{ vitals.simulated ? 'Camera off (simulation)' : cameraOn() ? 'Camera on' : 'Camera off' }}
+      </p>
+      <button type="button" class="exit" (click)="exit()">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <path d="M16 17l5-5-5-5" />
+          <path d="M21 12H9" />
+        </svg>
+        Exit
+      </button>
+    </div>
+  </header>
+} @else {
+  <header class="shell">
+    <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+    <p class="window-title">Camera breathing</p>
+    <p class="on-device">Runs on this device</p>
+    <p class="camera-indicator" data-testid="camera-indicator" [class.on]="cameraOn()" aria-live="polite">
+      {{ vitals.simulated ? 'Camera off (simulation)' : cameraOn() ? 'Camera on' : 'Camera off' }}
+    </p>
+    <button type="button" class="exit" (click)="exit()">Exit</button>
+  </header>
+}

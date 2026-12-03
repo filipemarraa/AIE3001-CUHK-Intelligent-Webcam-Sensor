@@ -134,3 +134,43 @@ test.describe('simulated module (?mock=1)', () => {
     await expect(page.getByRole('button', { name: 'Turn on camera' })).toBeVisible();
   });
 });
+
+test.describe('story mode (?story=1&mock=1)', () => {
+  const MEASURED = /heart rate went from \d+ to \d+ bpm/;
+
+  async function breatheToSummary(page: Page): Promise<void> {
+    await page.clock.install();
+    await page.goto('/?story=1&mock=1');
+    await expect(page.getByTestId('concept-badge')).toContainText('Tested with students');
+    await expect(page.getByTestId('simulated-banner')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Start conversation' }).click();
+    await page.clock.runFor(10_500);
+    const invite = page.getByTestId('invite');
+    await expect(invite).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Start breathing' }).click();
+
+    await turnOnCamera(page);
+    const exercise = page.getByRole('heading', { name: 'Breathe with the circle' });
+    for (let seconds = 0; seconds < 30 && !(await exercise.isVisible()); seconds += 1) {
+      await page.clock.runFor(1_000);
+    }
+    await expect(exercise).toBeVisible();
+    await page.clock.runFor(120_000);
+
+    await expect(page.getByRole('heading', { name: 'Well done' })).toBeVisible();
+  }
+
+  test('chat, breathing and back to the chat with the measured result', async ({ page }) => {
+    await breatheToSummary(page);
+    await page.getByRole('button', { name: 'Back to chat' }).click();
+    await expect(page.getByRole('log').locator('.bubble').last()).toContainText(MEASURED);
+    await expect(page.getByRole('button', { name: 'Try the breathing pause' })).toBeFocused();
+  });
+
+  test('Exit on the summary also brings the measured result to the chat', async ({ page }) => {
+    await breatheToSummary(page);
+    await page.getByRole('button', { name: 'Exit' }).click();
+    await expect(page.getByRole('log').locator('.bubble').last()).toContainText(MEASURED);
+  });
+});

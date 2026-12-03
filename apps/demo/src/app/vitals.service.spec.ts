@@ -1,7 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeVitals, WARMING_UP, estimate } from './testing/fake-vitals';
-import { CALIBRATION_MAX_S, EXERCISE_S, NO_FACE_TIMEOUT_S, VITALS_FACTORY, VitalsService } from './vitals.service';
+import {
+  CALIBRATION_MAX_S,
+  EXERCISE_S,
+  NO_FACE_TIMEOUT_S,
+  SIMULATED,
+  STORY,
+  VITALS_FACTORY,
+  VitalsService,
+  isStory,
+} from './vitals.service';
 
 describe('VitalsService', () => {
   let fake: FakeVitals;
@@ -514,6 +523,130 @@ describe('VitalsService', () => {
       vi.advanceTimersByTime(NO_FACE_TIMEOUT_S * 1000 * 2);
 
       expect(service.screen()).toBe('summary');
+    });
+  });
+
+  describe('isStory', () => {
+    it('is true only for story=1', () => {
+      expect(isStory('?story=1')).toBe(true);
+      expect(isStory('')).toBe(false);
+      expect(isStory('?story=0')).toBe(false);
+    });
+  });
+
+  describe('story mode', () => {
+    const NO_FACE = estimate({
+      hrBpm: null,
+      rrRpm: null,
+      breathPhase: null,
+      confidence: 'invalid',
+      reason: 'no_face',
+    });
+
+    function configure(story: boolean): void {
+      TestBed.resetTestingModule();
+      fake = new FakeVitals();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: VITALS_FACTORY, useValue: () => fake },
+          { provide: STORY, useValue: story },
+        ],
+      });
+      service = TestBed.inject(VitalsService);
+    }
+
+    it('starts on the chat screen and opens the welcome screen on demand', () => {
+      configure(true);
+      expect(service.story).toBe(true);
+      expect(service.screen()).toBe('chat');
+
+      service.openWelcome();
+
+      expect(service.screen()).toBe('welcome');
+    });
+
+    it('returns to chat on exit', async () => {
+      configure(true);
+      service.openWelcome();
+      await service.consentAndStart(video);
+
+      service.exit();
+
+      expect(service.screen()).toBe('chat');
+    });
+
+    it('returns to chat when no_face ends the session', async () => {
+      configure(true);
+      service.openWelcome();
+      await service.consentAndStart(video);
+
+      for (let i = 0; i < 60; i += 1) fake.emit('estimate', NO_FACE);
+
+      expect(service.screen()).toBe('chat');
+    });
+
+    it('keeps the summary until the presenter moves on', async () => {
+      vi.useFakeTimers();
+      configure(true);
+      service.openWelcome();
+      await service.consentAndStart(video);
+      fake.emit('estimate', estimate());
+      service.finishExercise();
+
+      vi.advanceTimersByTime(NO_FACE_TIMEOUT_S * 1000 * 2);
+
+      expect(service.screen()).toBe('summary');
+    });
+
+    it('backToChat leaves the welcome screen for the chat', () => {
+      configure(true);
+      service.openWelcome();
+
+      service.backToChat();
+
+      expect(service.screen()).toBe('chat');
+    });
+
+    it('starts on welcome without story', () => {
+      configure(false);
+      expect(service.story).toBe(false);
+      expect(service.screen()).toBe('welcome');
+    });
+  });
+
+  describe('faceFound', () => {
+    it('is false without an estimate', async () => {
+      await service.consentAndStart(video);
+      expect(service.faceFound()).toBe(false);
+    });
+
+    it('is false when the reason is no_face', async () => {
+      await service.consentAndStart(video);
+      fake.emit('estimate', estimate({ hrBpm: null, rrRpm: null, confidence: 'invalid', reason: 'no_face' }));
+      expect(service.faceFound()).toBe(false);
+    });
+
+    it('is true with a valid estimate in calibration', async () => {
+      await service.consentAndStart(video);
+      fake.emit('estimate', WARMING_UP);
+      expect(service.screen()).toBe('calibration');
+      expect(service.faceFound()).toBe(true);
+    });
+
+    it('is false when simulated, even with a face estimate', async () => {
+      TestBed.resetTestingModule();
+      fake = new FakeVitals();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: VITALS_FACTORY, useValue: () => fake },
+          { provide: SIMULATED, useValue: true },
+        ],
+      });
+      service = TestBed.inject(VitalsService);
+      await service.consentAndStart(video);
+      fake.emit('estimate', WARMING_UP);
+      expect(service.screen()).toBe('calibration');
+      expect(service.faceFound()).toBe(false);
     });
   });
 });

@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeVitals, estimate } from '../../testing/fake-vitals';
-import { VITALS_FACTORY, VitalsService } from '../../vitals.service';
+import { StoryService } from '../chat/story';
+import { STORY, VITALS_FACTORY, VitalsService } from '../../vitals.service';
 import { Summary } from './summary';
 
 describe('Summary', () => {
@@ -100,5 +101,40 @@ describe('Summary', () => {
 
     expect(service.screen()).toBe('welcome');
     expect(service.summary()).toBeNull();
+  });
+
+  it('does not offer "Back to chat" outside the story mode', async () => {
+    fake.summaryValue = { hrStart: 70, hrEnd: 64, rrMean: 6, qualityMean: 0.8, durationS: 120, method: 'pos' };
+    const { el } = await render();
+
+    expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent.trim() === 'Back to chat')).toBe(false);
+  });
+});
+
+describe('Summary in the story mode', () => {
+  it('"Back to chat" returns to the chat and ends it with the result', async () => {
+    const fake = new FakeVitals();
+    fake.summaryValue = { hrStart: 82, hrEnd: 74, rrMean: 6, qualityMean: 0.8, durationS: 120, method: 'pos' };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: VITALS_FACTORY, useValue: () => fake },
+        { provide: STORY, useValue: true },
+      ],
+    });
+    const service = TestBed.inject(VitalsService);
+    const story = TestBed.inject(StoryService);
+    await service.consentAndStart(document.createElement('video'));
+    fake.emit('estimate', estimate());
+    service.finishExercise();
+    const fixture = TestBed.createComponent(Summary);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const buttons = Array.from(el.querySelectorAll('button'));
+    expect(buttons.some((b) => b.textContent.trim() === 'Start again')).toBe(false);
+
+    buttons.find((b) => b.textContent.trim() === 'Back to chat')?.click();
+
+    expect(service.screen()).toBe('chat');
+    expect(story.messages().at(-1)?.text).toContain('your heart rate went from 82 to 74 bpm');
   });
 });

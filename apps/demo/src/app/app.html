@@ -1,5 +1,7 @@
 <div class="device">
-  <span class="device-camera" aria-hidden="true"></span>
+  @if (!vitals.story) {
+    <span class="device-camera" aria-hidden="true"></span>
+  }
   <div class="window">
     <app-shell />
     @if (vitals.simulated) {
@@ -7,8 +9,8 @@
         <strong>Simulated data.</strong> The camera is not used and these numbers are not your own.
       </p>
     }
-    <main [class.split]="vitals.screen() !== 'summary'">
-      <div class="stage" [hidden]="vitals.screen() === 'summary'">
+    <main [class.split]="!fullWidth()" [class.chat-view]="vitals.screen() === 'chat'">
+      <div class="stage" [hidden]="fullWidth()">
         <video #video class="self-view" playsinline muted></video>
         @if (vitals.simulated) {
           <div class="stage-idle" aria-hidden="true">
@@ -39,6 +41,9 @@
             <span></span><span></span><span></span><span></span>
           </div>
         }
+        @if (vitals.faceFound()) {
+          <p class="face-found" data-testid="face-found">Face found</p>
+        }
         <p class="stage-pill">
           <svg
             viewBox="0 0 24 24"
@@ -57,6 +62,9 @@
       </div>
       <div class="panel">
         @switch (vitals.screen()) {
+          @case ('chat') {
+            <app-chat />
+          }
           @case ('welcome') {
             <app-welcome [video]="video" />
           }

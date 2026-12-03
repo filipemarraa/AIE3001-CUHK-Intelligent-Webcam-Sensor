@@ -30,5 +30,9 @@
     }
   }
   <p class="notice">Not a medical device. These are wellness estimates, not a diagnosis.</p>
-  <button type="button" class="primary" (click)="vitals.startAgain()">Start again</button>
+  @if (vitals.story) {
+    <button type="button" class="primary" (click)="backToChat()">Back to chat</button>
+  } @else {
+    <button type="button" class="primary" (click)="vitals.startAgain()">Start again</button>
+  }
 </section>
