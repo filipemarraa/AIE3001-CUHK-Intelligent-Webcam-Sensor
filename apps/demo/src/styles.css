@@ -562,6 +562,13 @@ h1[tabindex='-1']:focus {
   color: var(--c-text-2);
 }
 
+.concept-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-self: center;
+}
+
 .concept-badge {
   align-self: center;
   margin: 0;
@@ -1559,14 +1566,35 @@ body:has(app-root.story) {
   font-size: 0.75rem;
 }
 
-.story .chat > .concept-badge {
+.story .chat > .concept-badges {
   position: absolute;
   top: 32px;
   right: var(--gutter);
   transform: translateY(-50%);
+}
+
+.story .concept-badge {
   padding: 0.25rem 0.75rem;
   border-color: #a7f3d0;
   background: var(--s-soft);
+}
+
+.story .concept-badge.mode-chip:not(.live) {
+  border-color: #9ca3af;
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.story .chat button.type-own {
+  align-self: center;
+  min-height: 24px;
+  margin: 0 0 4px;
+  padding: 0 0.5rem;
+  border: none;
+  background: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 .story .chat-log {
@@ -1812,7 +1840,7 @@ body:has(app-root.story) {
     padding-block: 10px;
   }
 
-  .story .chat > .concept-badge {
+  .story .chat > .concept-badges {
     position: static;
     align-self: flex-start;
     margin: 8px 16px;

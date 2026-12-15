@@ -18,6 +18,8 @@ The course policy allows AI tools with explicit acknowledgement. This file is th
 
 The module is licensed under Apache-2.0 (see `LICENSE` and `NOTICE`) and is also consumed by a product of the authors' company. The coursework deliverable stays independent: integration code lives only in the product repository, and the module has no dependency on it.
 
+The demo chat in presentation mode calls a language model at runtime through OpenRouter; only the typed chat text and the measured numbers are sent, never camera data.
+
 ## What is never sent to an AI tool
 
 - Video, images or audio of any person.

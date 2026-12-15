@@ -4,6 +4,7 @@ import { createReadStream, statSync } from 'node:fs';
 import http from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createChatHandler } from './chat-proxy.mjs';
 
 export const CSP = [
   "default-src 'self'",
@@ -69,10 +70,16 @@ function isFile(file) {
 }
 
 // extraHeaders replaces some of HEADERS, for tools served the same way (the lab adds Web Bluetooth).
-export function createServer(rootDir, extraHeaders = {}) {
+// chatHandler answers /api/chat; by default it reads OPENROUTER_API_KEY from the environment.
+export function createServer(rootDir, extraHeaders = {}, chatHandler = createChatHandler()) {
   const root = resolve(rootDir);
   const headers = { ...HEADERS, ...extraHeaders };
   return http.createServer((req, res) => {
+    if ((req.url ?? '').split('?')[0] === '/api/chat') {
+      for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+      void chatHandler(req, res);
+      return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       send(res, headers, 405, 'Method Not Allowed');
       return;

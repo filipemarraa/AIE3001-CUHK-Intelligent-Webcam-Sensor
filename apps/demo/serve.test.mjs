@@ -3,6 +3,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createChatHandler } from './chat-proxy.mjs';
 import { CSP, HEADERS, createServer } from './serve.mjs';
 
 const EXACT_CSP =
@@ -42,7 +43,7 @@ beforeAll(async () => {
   writeFileSync(join(root, 'font.woff2'), 'wOF2');
   writeFileSync(join(root, 'assets', 'vitals', 'engine.wasm'), Buffer.from([0, 97, 115, 109]));
   writeFileSync(join(root, 'assets', 'vitals', 'mediapipe', 'face_landmarker.task'), 'task');
-  server = createServer(root);
+  server = createServer(root, {}, createChatHandler({ apiKey: null }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   port = server.address().port;
 });
@@ -134,6 +135,16 @@ describe('serve.mjs', () => {
   it('rejects methods other than GET and HEAD', async () => {
     expect((await get('/', 'POST')).status).toBe(405);
     expect((await get('/', 'HEAD')).status).toBe(200);
+  });
+
+  it('answers /api/chat before the static files, with the same headers', async () => {
+    const res = await get('/api/chat');
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ live: false });
+    expect(res.headers['content-security-policy']).toBe(EXACT_CSP);
+    expect((await get('/api/chat', 'POST')).status).toBe(415);
+    expect((await get('/api/chat', 'PUT')).status).toBe(405);
+    expect((await get('/api/other', 'POST')).status).toBe(405);
   });
 });
 

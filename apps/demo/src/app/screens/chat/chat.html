@@ -11,7 +11,12 @@
     </div>
     <span class="chat-spacer" aria-hidden="true"></span>
   </header>
-  <p class="concept-badge" data-testid="concept-badge">Tested with students</p>
+  <div class="concept-badges">
+    <p class="concept-badge" data-testid="concept-badge">Tested with students</p>
+    <p class="concept-badge mode-chip" [class.live]="story.liveSource()" data-testid="chat-mode">
+      {{ story.liveSource() ? 'Live AI' : 'Scripted' }}
+    </p>
+  </div>
   @if (problem(); as text) {
     <p class="error" role="alert">{{ text }}</p>
   }
@@ -54,7 +59,7 @@
       </div>
     </div>
   }
-  @if (story.ended() && !story.invited()) {
+  @if (story.ended() && !story.invited() && !story.inCrisis()) {
     <button
       type="button"
       class="outline"
@@ -67,17 +72,21 @@
   }
   <div class="chat-compose">
     <input
+      #field
       type="text"
       class="chat-input"
-      readonly
       aria-label="Message"
       placeholder="Type how you feel…"
+      [readOnly]="!story.typingEnabled()"
+      [maxLength]="maxTypedChars"
       [value]="story.draft()"
+      (input)="story.setDraft(field.value)"
+      (keydown.enter)="story.sendTyped()"
     />
     @if (!story.started()) {
       <button type="button" class="primary" appFocusOnInit (click)="start()">Start conversation</button>
     }
-    <button type="button" class="send" aria-label="Send" disabled>
+    <button type="button" class="send" aria-label="Send" [disabled]="!story.canSend()" (click)="story.sendTyped()">
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -93,5 +102,8 @@
       <span class="send-label">Send</span>
     </button>
   </div>
+  @if (story.canTypeOwn()) {
+    <button type="button" class="type-own" (click)="typeOwn()">Type your own</button>
+  }
   <p class="notice chat-disclaimer">AI support · not a substitute for a professional</p>
 </section>
