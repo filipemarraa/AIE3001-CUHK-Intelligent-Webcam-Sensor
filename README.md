@@ -29,8 +29,8 @@ Every area has one owner and one reviewer from the other two members.
 | Module contract, simulated module and real module `createVitals` (`packages/vitals-web/`) | done |
 | Camera capture and sensor worker (face and pose landmarks, one worker) | done |
 | Demo app (Angular) with consent, calibration, exercise, summary, transparency panel and exhibition mode | done |
-| End-to-end test with a fake camera, CI job and exhibition checklist | done; oximeter sessions on the exhibition laptop still to run ([checklist](docs/exhibition-checklist.md)) |
-| Validation tool against a reference device: lab page with a Bluetooth heart-rate reference (`tools/lab`) and replay with MAE, Bland-Altman and error by SNR band (`go run ./cmd/validate -replay`) | done; recordings with participants still to run ([protocol](docs/validation-protocol.md)) |
+| End-to-end test with a fake camera, CI job and exhibition checklist | done; the fake camera does not establish measurement accuracy ([checklist](docs/exhibition-checklist.md)) |
+| Validation tool against a reference device: lab page with a Bluetooth heart-rate reference (`tools/lab`) and replay with MAE, Bland-Altman and error by SNR band (`go run ./cmd/validate -replay`) | tool done; participant recordings and accuracy results are not included in this repository ([protocol](docs/validation-protocol.md)) |
 | Showcase poster | done ([PDF](docs/poster/AIE3001-Poster.pdf)) |
 
 ## What it measures, and what it does not
@@ -90,10 +90,12 @@ docs/                   design decisions, exhibition checklist, validation proto
 Requirements: Go 1.25 or newer, Node.js 24.15 or newer (Angular 22; `.nvmrc` says 24), `brotli` for the WebAssembly size check.
 
 ```bash
-cd engine && go test ./...     # signal core
-cd engine && go run ./cmd/validate   # benchmark on simulated sessions with known heart rate, breathing and phase
-npm ci && npm test             # TypeScript module and demo app
-npm run build                  # emits packages/vitals-web/dist and the demo bundle
+(cd engine && go test ./...)              # signal core
+(cd engine && go run ./cmd/validate)      # benchmark on simulated sessions
+npm ci
+npm test                                # TypeScript module and demo app; builds the WASM engine first
+./scripts/fetch-assets.sh                # download and verify the pinned vision assets
+npm run build                            # module, demo and lab bundles
 ```
 
 ## Running the demo
@@ -205,4 +207,4 @@ The course allows AI tools with explicit acknowledgement. How they were used is 
 
 ## License
 
-Decision pending among the authors. Until a license file is added, all rights are reserved.
+This repository is licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for attribution and the separate license files for bundled third-party components.

@@ -35,6 +35,7 @@ playwright-report/
 
 # Local agent tool state
 .omc/
+.claude/
 
 # Poster source and build files (local only)
 /poster/
