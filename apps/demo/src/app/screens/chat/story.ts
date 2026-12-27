@@ -37,8 +37,6 @@ export const CRISIS_REPLY =
 export const CRISIS_FOLLOW_UP =
   "I'm still here with you. Is there someone you trust, or a local crisis line, you can reach right now?";
 
-const PAUSE_OFFER = /breath|pause|inhale|exhale/i;
-
 const CRISIS_TERMS = /kill myself|suicid|end my life|self[- ]?harm|hurt myself|want to die|cut myself/i;
 
 export function isCrisis(text: string): boolean {
@@ -258,6 +256,11 @@ export class StoryService {
       this.append({ from: 'ai', text: CRISIS_REPLY });
       return;
     }
+    if (this._inviteBlocked()) {
+      this._lastFromModel.set(false);
+      this.append({ from: 'ai', text: CRISIS_FOLLOW_UP });
+      return;
+    }
     this.excluded.delete(this._messages().length - 1);
     this._typing.set(true);
     this._pending.set(true);
@@ -270,10 +273,6 @@ export class StoryService {
 
   private land(answer: ChatReply | null): void {
     this.replies += 1;
-    if (this._inviteBlocked()) {
-      this.landInCrisis(answer);
-      return;
-    }
     const fallback = FALLBACK_REPLIES[Math.min(this.replies, FALLBACK_REPLIES.length) - 1] ?? '';
     const leadsIntoPause = answer === null && this.replies >= FALLBACK_REPLIES.length;
     this._lastFromModel.set(answer !== null);
@@ -289,13 +288,6 @@ export class StoryService {
         this.nextStudentLine();
       }, REPLY_GAP_MS);
     }
-  }
-
-  private landInCrisis(answer: ChatReply | null): void {
-    const usable = answer !== null && !answer.offerBreathing && !PAUSE_OFFER.test(answer.reply);
-    this._lastFromModel.set(usable);
-    if (!usable) this.excluded.add(this._messages().length);
-    this.append({ from: 'ai', text: usable ? answer.reply : CRISIS_FOLLOW_UP });
   }
 
   private endLive(): void {

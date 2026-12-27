@@ -462,40 +462,33 @@ describe('StoryService live mode', () => {
       expect(story.ended() && !story.invited() && !story.inCrisis()).toBe(false);
     });
 
-    it.each([
-      ['a reply that offers the pause', ok('Want to try a short one?', true)],
-      ['a reply that only mentions it in the text', ok('Maybe some slow breathing would help?')],
-      ['a failed call', null],
-    ])('replaces %s with a follow-up that offers nothing', async (_name, answer) => {
+    it('answers every later message with the fixed follow-up, without calling the model', async () => {
       await afterInvite();
+      const calls = api.sent.length;
       story.setDraft('I want to die');
       story.sendTyped();
       await advance(0);
-      api.replies = [answer];
-      story.setDraft('ok');
-      story.sendTyped();
-      await advance(0);
-      expect(texts().at(-1)).toBe(CRISIS_FOLLOW_UP);
-      expect(story.liveSource()).toBe(false);
-      expect(story.invited()).toBe(false);
-      story.setDraft('still here');
-      story.sendTyped();
-      await advance(0);
-      expect(api.sent.at(-1)?.some((m) => m.content === CRISIS_FOLLOW_UP)).toBe(false);
+      for (const text of ['ok, a bit calmer', 'still here']) {
+        story.setDraft(text);
+        story.sendTyped();
+        await advance(0);
+        expect(texts().at(-1)).toBe(CRISIS_FOLLOW_UP);
+        expect(story.liveSource()).toBe(false);
+        expect(story.invited()).toBe(false);
+      }
+      expect(api.sent).toHaveLength(calls);
     });
 
-    it('keeps the crisis message and its reply out of what the model gets next', async () => {
+    it('calls the model again in a new conversation', async () => {
       await afterInvite();
       story.setDraft('I want to die');
       story.sendTyped();
       await advance(0);
-      story.setDraft('ok, a bit calmer');
-      story.sendTyped();
-      await advance(0);
-      const last = api.sent.at(-1) ?? [];
-      expect(last.at(-1)).toEqual({ role: 'user', content: 'ok, a bit calmer' });
-      expect(last.some((m) => m.content === CRISIS_REPLY || m.content === 'I want to die')).toBe(false);
-      expect(texts().at(-1)).toBe('Glad you said it. What is going on?');
+      story.reset();
+      api.replies = [ok('A new start. How are you?')];
+      story.start();
+      await advance(STEP_MS * 2);
+      expect(texts().at(-1)).toBe('A new start. How are you?');
     });
   });
 
