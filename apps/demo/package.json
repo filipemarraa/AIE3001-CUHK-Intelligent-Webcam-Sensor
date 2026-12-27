@@ -8,7 +8,7 @@
     "start": "ng serve",
     "build": "ng build",
     "serve:dist": "node serve.mjs",
-    "test": "ng test --watch=false && vitest run serve.test.mjs",
+    "test": "ng test --watch=false && vitest run serve.test.mjs chat-proxy.test.mjs",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit && tsc -p tsconfig.e2e.json"
   },
   "dependencies": {
