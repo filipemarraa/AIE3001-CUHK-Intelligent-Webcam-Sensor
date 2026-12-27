@@ -45,15 +45,6 @@ describe('ChatApi', () => {
     expect(await result).toEqual({ reply: 'Hello there', offerBreathing: true });
   });
 
-  it('result posts the values', async () => {
-    const values = { hrStart: 80, hrEnd: null, rrMean: 6 };
-    const result = api.result(values);
-    const req = http.expectOne('/api/chat');
-    expect(req.request.body).toEqual({ kind: 'result', values });
-    req.flush({ reply: 'ok 80', offer_breathing: false });
-    expect(await result).toEqual({ reply: 'ok 80', offerBreathing: false });
-  });
-
   it.each([
     ['an error status', () => ({ body: 'x', init: { status: 502, statusText: 'bad' } })],
     ['a missing reply', () => ({ body: { offer_breathing: false }, init: {} })],
@@ -80,6 +71,5 @@ describe('ChatApi', () => {
     const bare = TestBed.inject(ChatApi);
     expect(await bare.status()).toBe(false);
     expect(await bare.reply([{ role: 'user', content: 'hi' }])).toBeNull();
-    expect(await bare.result({ hrStart: null, hrEnd: null, rrMean: null })).toBeNull();
   });
 });

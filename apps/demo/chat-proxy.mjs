@@ -23,8 +23,6 @@ export const SYSTEM_PROMPT = `You are a warm, casual companion in a student well
 Output only JSON: {"reply": string, "offer_breathing": boolean}.
 Set offer_breathing true only in the reply that offers the pause. That reply should lead into it without repeating "slow down".`;
 
-const RESULT_USER_LINE = 'I just finished the breathing pause.';
-
 function json(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -69,44 +67,13 @@ function validMessages(messages) {
   );
 }
 
-function numberOrNull(value) {
-  if (value === undefined || value === null) return null;
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-}
-
-function parseValues(values) {
-  if (values === undefined || values === null) return { hrStart: null, hrEnd: null, rrMean: null };
-  if (!isPlainObject(values)) return null;
-  const parsed = {
-    hrStart: numberOrNull(values.hrStart),
-    hrEnd: numberOrNull(values.hrEnd),
-    rrMean: numberOrNull(values.rrMean),
-  };
-  return Object.values(parsed).includes(undefined) ? null : parsed;
-}
-
-export function resultPrompt({ hrStart, hrEnd, rrMean }) {
-  const parts = [];
-  if (hrStart !== null) parts.push(`${String(Math.round(hrStart))} bpm at start`);
-  if (hrEnd !== null) parts.push(`${String(Math.round(hrEnd))} bpm at end`);
-  if (rrMean !== null) parts.push(`average breathing ${rrMean.toFixed(1)} breaths/min`);
-  const measured = parts.length === 0 ? 'none' : parts.join(', ');
-  return `The person just finished a 2-minute guided breathing pause. Measured values: ${measured}. Comment in under 30 words using only these numbers, without interpreting them medically. If no values are given, say no stable reading was captured and ask how they feel. JSON {"reply": string, "offer_breathing": false}.`;
-}
-
-function withoutEarlierCrisis(messages) {
-  const kept = [];
-  for (let i = 0; i < messages.length; i += 1) {
-    const m = messages[i];
-    const isLast = i === messages.length - 1;
-    if (!isLast && m.role === 'user' && CRISIS_TERMS.test(m.content)) {
-      const next = messages[i + 1];
-      if (next?.role === 'assistant' && next.content === CRISIS_REPLY) i += 1;
-      continue;
-    }
-    kept.push(m);
-  }
-  return kept;
+function forwardable(messages) {
+  const last = messages.length - 1;
+  return messages
+    .filter((m, i) =>
+      m.role === 'assistant' ? m.content !== CRISIS_REPLY : i === last || !CRISIS_TERMS.test(m.content),
+    )
+    .map(({ role, content }) => ({ role, content }));
 }
 
 function parseModelReply(content) {
@@ -184,35 +151,20 @@ export function createChatHandler(options = {}) {
       return;
     }
 
-    let messages;
-    let forceNoOffer = false;
-    if (body.kind === 'chat') {
-      if (!validMessages(body.messages)) {
-        json(res, 400, { error: 'Invalid messages' });
-        return;
-      }
-      const latestUser = body.messages.findLast((m) => m.role === 'user');
-      if (latestUser !== undefined && CRISIS_TERMS.test(latestUser.content)) {
-        json(res, 200, { reply: CRISIS_REPLY, offer_breathing: false });
-        return;
-      }
-      messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...withoutEarlierCrisis(body.messages)];
-    } else if (body.kind === 'result') {
-      const values = parseValues(body.values);
-      if (values === null) {
-        json(res, 400, { error: 'Invalid values' });
-        return;
-      }
-      forceNoOffer = true;
-      messages = [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'system', content: resultPrompt(values) },
-        { role: 'user', content: RESULT_USER_LINE },
-      ];
-    } else {
+    if (body.kind !== 'chat') {
       json(res, 400, { error: 'Invalid kind' });
       return;
     }
+    if (!validMessages(body.messages)) {
+      json(res, 400, { error: 'Invalid messages' });
+      return;
+    }
+    const latestUser = body.messages.findLast((m) => m.role === 'user');
+    if (latestUser !== undefined && CRISIS_TERMS.test(latestUser.content)) {
+      json(res, 200, { reply: CRISIS_REPLY, offer_breathing: false });
+      return;
+    }
+    const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...forwardable(body.messages)];
 
     if (key === null) {
       json(res, 503, { error: 'Live replies are not configured' });
@@ -223,6 +175,6 @@ export function createChatHandler(options = {}) {
       json(res, 502, { error: 'The model did not answer' });
       return;
     }
-    json(res, 200, forceNoOffer ? { reply: reply.reply, offer_breathing: false } : reply);
+    json(res, 200, reply);
   };
 }

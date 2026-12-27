@@ -303,7 +303,6 @@ describe('Chat mode', () => {
       status: () => Promise.resolve(online),
       reply: () =>
         Promise.resolve(answer === null ? null : { reply: answer.reply, offerBreathing: answer.offer_breathing }),
-      result: () => Promise.resolve(null),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -341,6 +340,16 @@ describe('Chat mode', () => {
   it('shows "Scripted" while no AI message has been written by the model', async () => {
     const { el } = await render(true);
     expect(chip(el)).toBe('Scripted');
+  });
+
+  it('says that messages go to an external model only when live', async () => {
+    const live = await render(true);
+    expect(live.el.querySelector('[data-testid="live-disclosure"]')?.textContent).toContain(
+      'Messages in this chat are sent to an external AI model. Your camera and your measurements are not.',
+    );
+    TestBed.resetTestingModule();
+    const scripted = await render(false);
+    expect(scripted.el.querySelector('[data-testid="live-disclosure"]')).toBeNull();
   });
 
   it('shows "Live AI" once the model has replied', async () => {

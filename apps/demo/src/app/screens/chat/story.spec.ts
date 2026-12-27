@@ -1,8 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import type { ExerciseSummary } from 'vitals-web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChatApi, type ApiMessage, type ChatReply, type ChatValues } from './chat-api';
-import { CRISIS_REPLY, SCRIPT, type ChatMessage, StoryService, STEP_MS, resultMessage } from './story';
+import { ChatApi, type ApiMessage, type ChatReply } from './chat-api';
+import {
+  CRISIS_FOLLOW_UP,
+  CRISIS_REPLY,
+  SCRIPT,
+  type ChatMessage,
+  StoryService,
+  STEP_MS,
+  resultMessage,
+} from './story';
 
 function summary(over: Partial<ExerciseSummary> = {}): ExerciseSummary {
   return { hrStart: null, hrEnd: null, rrMean: null, qualityMean: null, durationS: 60, method: 'pos', ...over };
@@ -194,9 +202,7 @@ describe('resultMessage', () => {
 class FakeApi {
   online = true;
   replies: (ChatReply | null)[] = [];
-  resultReply: ChatReply | null = null;
   readonly sent: ApiMessage[][] = [];
-  readonly results: ChatValues[] = [];
   readonly statusCalls = vi.fn();
   pending: ((value: ChatReply | null) => void)[] = [];
   hold = false;
@@ -212,14 +218,6 @@ class FakeApi {
       return new Promise((resolve) => this.pending.push(resolve));
     }
     return Promise.resolve(this.replies.shift() ?? null);
-  }
-
-  result(values: ChatValues): Promise<ChatReply | null> {
-    this.results.push(values);
-    if (this.hold) {
-      return new Promise((resolve) => this.pending.push(resolve));
-    }
-    return Promise.resolve(this.resultReply);
   }
 }
 
@@ -464,6 +462,24 @@ describe('StoryService live mode', () => {
       expect(story.ended() && !story.invited() && !story.inCrisis()).toBe(false);
     });
 
+    it.each([
+      ['a reply that offers the pause', ok('Want to try a short one?', true)],
+      ['a reply that only mentions it in the text', ok('Maybe some slow breathing would help?')],
+      ['a failed call', null],
+    ])('replaces %s with a follow-up that offers nothing', async (_name, answer) => {
+      await afterInvite();
+      story.setDraft('I want to die');
+      story.sendTyped();
+      await advance(0);
+      api.replies = [answer];
+      story.setDraft('ok');
+      story.sendTyped();
+      await advance(0);
+      expect(texts().at(-1)).toBe(CRISIS_FOLLOW_UP);
+      expect(story.liveSource()).toBe(false);
+      expect(story.invited()).toBe(false);
+    });
+
     it('keeps the crisis message and its reply out of what the model gets next', async () => {
       await afterInvite();
       story.setDraft('I want to die');
@@ -537,120 +553,88 @@ describe('StoryService live mode', () => {
   describe('finish', () => {
     const FULL = summary({ hrStart: 82, hrEnd: 74, rrMean: 6.04 });
 
-    it('posts only the finite values and shows the live reply when its numbers are allowed', async () => {
-      api.resultReply = ok('Your heart rate ended at 74 and breathing was 6.0. How do you feel?');
+    it('writes the measured result on the device, without calling the API', async () => {
       story.start();
-      await advance(0);
-      story.finish(summary({ hrStart: NaN, hrEnd: 74, rrMean: 6.04 }));
-      expect(story.typing()).toBe(true);
-      await advance(0);
-      expect(api.results).toEqual([{ hrStart: null, hrEnd: 74, rrMean: 6.04 }]);
-      expect(story.typing()).toBe(false);
-      expect(story.messages().at(-1)?.text).toBe('Your heart rate ended at 74 and breathing was 6.0. How do you feel?');
-    });
-
-    it('accepts a reply whose numbers are all among the formatted values', async () => {
-      api.resultReply = ok('Heart rate 82 to 74, breathing 6.0 breaths/min. How are you?');
-      story.start();
-      await advance(0);
+      await advance(STEP_MS);
+      expect(story.live()).toBe(true);
       story.finish(FULL);
-      await advance(0);
-      expect(story.messages().at(-1)?.text).toBe('Heart rate 82 to 74, breathing 6.0 breaths/min. How are you?');
-    });
-
-    it('rejects a reply with a number that was not sent', async () => {
-      api.resultReply = ok('Your heart rate fell to 60 bpm. Nice.');
-      story.start();
-      await advance(0);
-      story.finish(FULL);
-      await advance(0);
-      expect(story.messages().at(-1)?.text).toBe(resultMessage(FULL));
-    });
-
-    it('accepts a number written without its trailing zero', async () => {
-      api.resultReply = ok('Your heart rate went from 82 to 74 bpm and you averaged 6 breaths per minute.');
-      story.start();
-      await advance(0);
-      story.finish(FULL);
-      await advance(0);
-      expect(story.messages().at(-1)?.text).toBe(
-        'Your heart rate went from 82 to 74 bpm and you averaged 6 breaths per minute.',
-      );
-    });
-
-    it('rejects a reply that rounds a number differently', async () => {
-      api.resultReply = ok('Breathing at 6.1 breaths/min. Nice.');
-      story.start();
-      await advance(0);
-      story.finish(FULL);
-      await advance(0);
-      expect(story.messages().at(-1)?.text).toBe(resultMessage(FULL));
-    });
-
-    it.each([
-      ['a minus sign', 'Heart rate -74 at the end.'],
-      ['a plus sign', 'Breathing +6.0 now.'],
-      ['a number word', 'Your heart rate dropped by seventy beats.'],
-      ['a capitalised number word', 'Twenty seconds in, you looked calmer.'],
-      ['"hundred"', 'A hundred small breaths.'],
-      ['a unicode minus', 'Heart rate \u221274 at the end.'],
-      ['a decimal without its leading zero', 'Breathing at .6 now.'],
-      ['a signed decimal without its leading zero', 'Breathing at -.6 now.'],
-      ['scientific notation', 'Breathing at 6e6 now.'],
-      ['a long decimal that only rounds to a sent value', 'Breathing at 6.0000000000000001 now.'],
-    ])('rejects a reply with %s', async (_name, text) => {
-      api.resultReply = ok(text);
-      story.start();
-      await advance(0);
-      story.finish(FULL);
-      await advance(0);
-      expect(story.messages().at(-1)?.text).toBe(resultMessage(FULL));
-    });
-
-    it('does not mistake words that contain a number word', async () => {
-      api.resultReply = ok('Heart rate 74 and breathing 6.0, a gentle ending. How do you feel?');
-      story.start();
-      await advance(0);
-      story.finish(FULL);
-      await advance(0);
-      expect(story.messages().at(-1)?.text).toBe('Heart rate 74 and breathing 6.0, a gentle ending. How do you feel?');
-    });
-
-    it('falls back to the fixed message on failure', async () => {
-      story.start();
-      await advance(0);
-      story.finish(FULL);
-      await advance(0);
       expect(story.messages().at(-1)?.text).toBe(resultMessage(FULL));
       expect(story.typing()).toBe(false);
+      await advance(0);
+      expect(api.sent).toEqual([]);
     });
 
-    it('ignores a late result after reset', async () => {
-      api.hold = true;
+    it('keeps the measured result out of what the model gets next', async () => {
+      api.replies = [ok('Good to hear. What changed?')];
       story.start();
-      await advance(0);
+      await advance(STEP_MS);
+      story.enableTyping();
       story.finish(FULL);
-      story.reset();
-      api.pending[0]?.(ok('late 82'));
+      story.setDraft('a bit better');
+      story.sendTyped();
       await advance(0);
-      expect(story.messages()).toEqual([]);
+      expect(api.sent).toEqual([
+        [
+          { role: 'assistant', content: first.text },
+          { role: 'user', content: 'a bit better' },
+        ],
+      ]);
     });
 
-    it('moves the source with the result reply', async () => {
+    it('is scripted as a source', async () => {
+      api.replies = [ok('A real reply. What else?')];
       story.start();
-      await advance(0);
+      await advance(STEP_MS * 2);
+      expect(story.liveSource()).toBe(true);
       story.finish(FULL);
-      await advance(0);
       expect(story.liveSource()).toBe(false);
     });
+  });
 
-    it('stays synchronous and never calls the API in scripted mode', async () => {
-      api.online = false;
+  describe('the automatic invite', () => {
+    async function invitedByModel(): Promise<void> {
+      api.replies = [ok('Want a short pause?', true), ok('Fair enough. What helps?'), ok('Say more?'), ok('And now?')];
       story.start();
+      await advance(STEP_MS * 2);
+      expect(story.invited()).toBe(true);
+      story.enableTyping();
+    }
+
+    async function type(text: string): Promise<void> {
+      story.setDraft(text);
+      story.sendTyped();
       await advance(0);
+    }
+
+    it('does not come back after "Not now"', async () => {
+      await invitedByModel();
+      story.decline();
+      await type('one');
+      await type('two');
+      await type('three');
+      expect(texts().at(-1)).toBe('And now?');
+      expect(story.invited()).toBe(false);
+      story.reinvite();
+      expect(story.invited()).toBe(true);
+    });
+
+    it('does not come back after the exercise', async () => {
+      await invitedByModel();
       story.finish(FULL);
-      expect(story.messages().at(-1)?.text).toBe(resultMessage(FULL));
-      expect(api.results).toEqual([]);
+      await type('one');
+      await type('two');
+      await type('three');
+      expect(story.invited()).toBe(false);
+    });
+
+    it('is available again after a reset', async () => {
+      await invitedByModel();
+      story.decline();
+      story.reset();
+      api.replies = [ok('Want a short pause?', true)];
+      story.start();
+      await advance(STEP_MS * 2);
+      expect(story.invited()).toBe(true);
     });
   });
 });

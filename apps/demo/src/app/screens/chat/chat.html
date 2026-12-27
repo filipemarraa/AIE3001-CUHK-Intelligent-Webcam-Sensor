@@ -105,5 +105,10 @@
   @if (story.canTypeOwn()) {
     <button type="button" class="type-own" (click)="typeOwn()">Type your own</button>
   }
+  @if (story.live()) {
+    <p class="notice chat-disclaimer" data-testid="live-disclosure">
+      Messages in this chat are sent to an external AI model. Your camera and your measurements are not.
+    </p>
+  }
   <p class="notice chat-disclaimer">AI support · not a substitute for a professional</p>
 </section>

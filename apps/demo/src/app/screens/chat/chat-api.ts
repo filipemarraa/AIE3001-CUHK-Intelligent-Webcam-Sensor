@@ -10,12 +10,6 @@ export interface ApiMessage {
   content: string;
 }
 
-export interface ChatValues {
-  hrStart: number | null;
-  hrEnd: number | null;
-  rrMean: number | null;
-}
-
 export interface ChatReply {
   reply: string;
   offerBreathing: boolean;
@@ -46,10 +40,6 @@ export class ChatApi {
 
   reply(messages: readonly ApiMessage[]): Promise<ChatReply | null> {
     return this.post({ kind: 'chat', messages });
-  }
-
-  result(values: ChatValues): Promise<ChatReply | null> {
-    return this.post({ kind: 'result', values });
   }
 
   private async post(body: object): Promise<ChatReply | null> {

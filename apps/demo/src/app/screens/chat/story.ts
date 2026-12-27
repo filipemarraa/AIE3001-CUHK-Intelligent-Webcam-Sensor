@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { ExerciseSummary } from 'vitals-web';
 import { breathingRateText, heartRateText } from '../../format';
-import { ChatApi, type ApiMessage, type ChatReply, type ChatValues } from './chat-api';
+import { ChatApi, type ApiMessage, type ChatReply } from './chat-api';
 
 export interface ChatMessage {
   from: 'ai' | 'user';
@@ -34,6 +34,11 @@ const FALLBACK_REPLIES: readonly string[] = [(SCRIPT[2] as ChatMessage).text, (S
 export const CRISIS_REPLY =
   "I'm really glad you told me. You deserve support right now. Please reach out to a local crisis line or someone you trust.";
 
+export const CRISIS_FOLLOW_UP =
+  "I'm still here with you. Is there someone you trust, or a local crisis line, you can reach right now?";
+
+const PAUSE_OFFER = /breath|pause|inhale|exhale/i;
+
 const CRISIS_TERMS = /kill myself|suicid|end my life|self[- ]?harm|hurt myself|want to die|cut myself/i;
 
 export function isCrisis(text: string): boolean {
@@ -41,11 +46,6 @@ export function isCrisis(text: string): boolean {
 }
 
 const DECLINE_TEXT = "That's okay. I'm here whenever you want to try.";
-const NUMBER_WORDS =
-  /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b/i;
-const SIGNED_NUMBER = /[-+\u2212]\.?\d/;
-const UNVERIFIABLE_NUMBER = /(?:^|[^\d])\.\d|\d[eE][-+]?\d/;
-
 const NO_READING_TEXT = "I couldn't get a steady reading this time, but the pause still counts. How do you feel now?";
 
 export function clockTime(date: Date): string {
@@ -54,27 +54,6 @@ export function clockTime(date: Date): string {
 
 function finiteOrNull(value: number | null | undefined): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-function normalizedNumber(text: string): string {
-  const [whole = '', fraction = ''] = text.split('.');
-  const integer = whole.replace(/^0+(?=\d)/, '');
-  const decimals = fraction.replace(/0+$/, '');
-  return decimals === '' ? integer : `${integer}.${decimals}`;
-}
-
-function allowedNumbers(values: ChatValues): Set<string> {
-  const allowed = new Set<string>();
-  if (values.hrStart !== null) allowed.add(normalizedNumber(heartRateText(values.hrStart)));
-  if (values.hrEnd !== null) allowed.add(normalizedNumber(heartRateText(values.hrEnd)));
-  if (values.rrMean !== null) allowed.add(normalizedNumber(breathingRateText(values.rrMean)));
-  return allowed;
-}
-
-function usesOnlyAllowedNumbers(text: string, values: ChatValues): boolean {
-  if (SIGNED_NUMBER.test(text) || UNVERIFIABLE_NUMBER.test(text) || NUMBER_WORDS.test(text)) return false;
-  const allowed = allowedNumbers(values);
-  return (text.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => allowed.has(normalizedNumber(n)));
 }
 
 export function resultMessage(summary: ExerciseSummary | null): string {
@@ -119,6 +98,7 @@ export class StoryService {
   private openerDone = false;
   private studentIndex = 0;
   private replies = 0;
+  private inviteShown = false;
   private readonly excluded = new Set<number>();
 
   readonly messages = this._messages.asReadonly();
@@ -180,12 +160,9 @@ export class StoryService {
 
   finish(summary: ExerciseSummary | null): void {
     this._invited.set(false);
-    if (!this._live()) {
-      this._lastFromModel.set(false);
-      this.append({ from: 'ai', text: resultMessage(summary) });
-      return;
-    }
-    void this.finishLive(summary);
+    this._lastFromModel.set(false);
+    this.excluded.add(this._messages().length);
+    this.append({ from: 'ai', text: resultMessage(summary) });
   }
 
   reset(): void {
@@ -209,6 +186,7 @@ export class StoryService {
     this.openerDone = false;
     this.studentIndex = 0;
     this.replies = 0;
+    this.inviteShown = false;
   }
 
   private async refreshMode(): Promise<void> {
@@ -292,6 +270,10 @@ export class StoryService {
 
   private land(answer: ChatReply | null): void {
     this.replies += 1;
+    if (this._inviteBlocked()) {
+      this.landInCrisis(answer);
+      return;
+    }
     const fallback = FALLBACK_REPLIES[Math.min(this.replies, FALLBACK_REPLIES.length) - 1] ?? '';
     const leadsIntoPause = answer === null && this.replies >= FALLBACK_REPLIES.length;
     this._lastFromModel.set(answer !== null);
@@ -309,27 +291,19 @@ export class StoryService {
     }
   }
 
+  private landInCrisis(answer: ChatReply | null): void {
+    const usable = answer !== null && !answer.offerBreathing && !PAUSE_OFFER.test(answer.reply);
+    this._lastFromModel.set(usable);
+    this.append({ from: 'ai', text: usable ? answer.reply : CRISIS_FOLLOW_UP });
+  }
+
   private endLive(): void {
     this.clearTimer();
     if (!this._typingEnabled()) this._draft.set('');
     this._liveDone.set(true);
-    if (!this._inviteBlocked()) this._invited.set(true);
-  }
-
-  private async finishLive(summary: ExerciseSummary | null): Promise<void> {
-    const token = this.token;
-    const values: ChatValues = {
-      hrStart: finiteOrNull(summary?.hrStart),
-      hrEnd: finiteOrNull(summary?.hrEnd),
-      rrMean: finiteOrNull(summary?.rrMean),
-    };
-    this._typing.set(true);
-    const answer = await this.api.result(values);
-    if (token !== this.token) return;
-    this._typing.set(false);
-    const usable = answer !== null && usesOnlyAllowedNumbers(answer.reply, values);
-    this._lastFromModel.set(usable);
-    this.append({ from: 'ai', text: usable ? answer.reply : resultMessage(summary) });
+    if (this._inviteBlocked() || this.inviteShown) return;
+    this.inviteShown = true;
+    this._invited.set(true);
   }
 
   private apiMessages(): ApiMessage[] {
