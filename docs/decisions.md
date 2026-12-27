@@ -164,5 +164,4 @@ Trade-offs. The presentation must not depend on the network or the model, so eve
 
 ## Pending
 
-- Decision pending: license for the repository (all authors must agree).
 - Decision pending: final minimum SNR for reporting a heart rate (0 dB for now, decision 20), from the error against a reference device by SNR on recorded sessions.

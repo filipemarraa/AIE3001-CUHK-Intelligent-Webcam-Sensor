@@ -2,7 +2,7 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/), versionamento [SemVer](https://semver.org/). A versão descrita aqui é a do pacote `packages/vitals-web`.
 
-## [1.0.0] - não publicada
+## [1.0.0] - 2026-12-09
 
 Primeira versão com a interface congelada para uso por um produto.
 
