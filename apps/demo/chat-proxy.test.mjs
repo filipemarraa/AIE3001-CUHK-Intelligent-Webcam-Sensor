@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CRISIS_REPLY, MODEL, SYSTEM_PROMPT, createChatHandler } from './chat-proxy.mjs';
+import { CRISIS_FOLLOW_UP, CRISIS_REPLY, MODEL, SYSTEM_PROMPT, createChatHandler } from './chat-proxy.mjs';
 
 const KEY = 'sk-test-key-not-real-123';
 const servers = [];
@@ -229,13 +229,13 @@ describe('with a key', () => {
     ]);
   });
 
-  it('removes the fixed crisis reply when the message that caused it was trimmed away', async () => {
+  it.each([CRISIS_REPLY, CRISIS_FOLLOW_UP])('removes the fixed crisis line "%s" wherever it appears', async (line) => {
     const { fetch, calls } = upstream(reply());
     const url = await listen({ apiKey: KEY, fetch });
     const body = {
       kind: 'chat',
       messages: [
-        { role: 'assistant', content: CRISIS_REPLY },
+        { role: 'assistant', content: line },
         { role: 'user', content: 'ok, I am calmer now' },
       ],
     };

@@ -478,6 +478,10 @@ describe('StoryService live mode', () => {
       expect(texts().at(-1)).toBe(CRISIS_FOLLOW_UP);
       expect(story.liveSource()).toBe(false);
       expect(story.invited()).toBe(false);
+      story.setDraft('still here');
+      story.sendTyped();
+      await advance(0);
+      expect(api.sent.at(-1)?.some((m) => m.content === CRISIS_FOLLOW_UP)).toBe(false);
     });
 
     it('keeps the crisis message and its reply out of what the model gets next', async () => {

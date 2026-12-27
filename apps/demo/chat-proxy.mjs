@@ -10,6 +10,11 @@ const UPSTREAM_TIMEOUT_MS = 8000;
 export const CRISIS_REPLY =
   "I'm really glad you told me. You deserve support right now. Please reach out to a local crisis line or someone you trust.";
 
+export const CRISIS_FOLLOW_UP =
+  "I'm still here with you. Is there someone you trust, or a local crisis line, you can reach right now?";
+
+const LOCAL_CRISIS_LINES = [CRISIS_REPLY, CRISIS_FOLLOW_UP];
+
 const LOOPBACK_ORIGIN = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/;
 
 const CRISIS_TERMS = /kill myself|suicid|end my life|self[- ]?harm|hurt myself|want to die|cut myself/i;
@@ -71,7 +76,7 @@ function forwardable(messages) {
   const last = messages.length - 1;
   return messages
     .filter((m, i) =>
-      m.role === 'assistant' ? m.content !== CRISIS_REPLY : i === last || !CRISIS_TERMS.test(m.content),
+      m.role === 'assistant' ? !LOCAL_CRISIS_LINES.includes(m.content) : i === last || !CRISIS_TERMS.test(m.content),
     )
     .map(({ role, content }) => ({ role, content }));
 }

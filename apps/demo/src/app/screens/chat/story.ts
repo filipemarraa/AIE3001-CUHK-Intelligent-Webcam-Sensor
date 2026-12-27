@@ -294,6 +294,7 @@ export class StoryService {
   private landInCrisis(answer: ChatReply | null): void {
     const usable = answer !== null && !answer.offerBreathing && !PAUSE_OFFER.test(answer.reply);
     this._lastFromModel.set(usable);
+    if (!usable) this.excluded.add(this._messages().length);
     this.append({ from: 'ai', text: usable ? answer.reply : CRISIS_FOLLOW_UP });
   }
 
